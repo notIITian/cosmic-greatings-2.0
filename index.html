@@ -8,10 +8,10 @@
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Google Fonts: Cinzel (Headers), Plus Jakarta Sans (UI), Dancing Script (Signatures), JetBrains Mono (Codes/HUD) -->
+  <!-- Google Fonts: Cinzel, Poppins, Dancing Script, Orbitron, Plus Jakarta Sans & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Dancing+Script:wght@600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Dancing+Script:wght@600;700&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <script>
     tailwind.config = {
@@ -20,7 +20,9 @@
         extend: {
           fontFamily: {
             display: ['Cinzel', 'serif'],
-            sans: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+            poppins: ['Poppins', 'sans-serif'],
+            orbitron: ['Orbitron', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', 'Poppins', 'Inter', 'sans-serif'],
             script: ['"Dancing Script"', 'cursive'],
             mono: ['"JetBrains Mono"', 'monospace'],
           },
@@ -400,6 +402,32 @@
       filter: drop-shadow(0 0 35px #fbbf24);
     }
 
+    /* Golden Particle Spark Burst on Padlock Unlock */
+    .lock-spark {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fef3c7 0%, #fbbf24 60%, #22d3ee 100%);
+      box-shadow: 0 0 12px #fbbf24, 0 0 20px #22d3ee;
+      pointer-events: none;
+      z-index: 30;
+      animation: lockSparkFly 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes lockSparkFly {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.2);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(0.2);
+      }
+    }
+
     /* =========================================================================
        3D GIFT WINDOW STAGE & FLOATING PARALLAX LAYERS
        ========================================================================= */
@@ -552,6 +580,31 @@
     <img id="lightbox-img" src="" alt="Gift Photo" class="max-w-full max-h-[85dvh] rounded-2xl shadow-2xl border border-amber-400/30 object-contain" />
   </div>
 
+  <!-- Optional Advanced Cloud Settings Modal (Pre-filled with Live Firebase URL) -->
+  <div id="cloud-settings-modal" class="fixed inset-0 z-[96] hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div class="glass-cyan rounded-3xl max-w-md w-full p-6 space-y-4 relative">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-lg font-bold text-white">Cloud Backend Settings</h3>
+        <button id="btn-close-cloud-modal" type="button" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center transition">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Connected directly to your Firebase Realtime Database REST API. Vaults persist globally for 7 days and allow up to 3 opens.
+      </p>
+      <div>
+        <label for="input-cloud-db-url" class="block text-[11px] font-mono uppercase tracking-wider text-cyan-300 mb-1.5">Firebase Realtime Database URL</label>
+        <input id="input-cloud-db-url" type="url" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-cyan-400/40 font-mono text-xs text-amber-200 focus:outline-none focus:border-amber-400" />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btn-reset-cloud-url" type="button" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-slate-300 transition">
+          Reset Default
+        </button>
+        <button id="btn-save-cloud-url" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-cyan-400 text-slate-950 font-bold text-xs transition">
+          Save &amp; Verify
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- =========================================================================
        MAIN APPLICATION SHELL
        ========================================================================= -->
@@ -576,11 +629,11 @@
       </button>
 
       <div class="flex items-center gap-2 sm:gap-3">
-        <!-- Cloud Database Status Indicator -->
-        <div id="cloud-status-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-700/80 text-xs font-mono text-slate-300">
-          <span id="cloud-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-          <span id="cloud-status-text" class="hidden xs:inline sm:inline">Connecting Cloud...</span>
-        </div>
+        <!-- Pre-Configured Cloud Database Status Indicator (Click for Optional Settings) -->
+        <button id="cloud-status-pill" type="button" title="Cloud Backend Connected — Click for Advanced Settings" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-950/75 hover:bg-emerald-900/80 border border-emerald-400/40 text-xs font-mono text-emerald-200 transition cursor-pointer">
+          <span id="cloud-dot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+          <span id="cloud-status-text">Cloud Connected</span>
+        </button>
 
         <button id="nav-home-btn" class="hidden px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs sm:text-sm font-medium text-slate-200 transition min-h-[40px]">
           ← Portal Home
@@ -817,9 +870,9 @@
                       <label class="block text-[11px] text-slate-400 mb-1">Font Style</label>
                       <select id="inspect-font" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs text-white">
                         <option value="display">Cinzel (Royal Serif)</option>
+                        <option value="poppins">Poppins (Clean Modern)</option>
                         <option value="script">Dancing Script (Calligraphy)</option>
-                        <option value="sans">Plus Jakarta Sans (Modern)</option>
-                        <option value="mono">JetBrains Mono (Cosmic Tech)</option>
+                        <option value="orbitron">Orbitron (Sci-Fi Cosmic)</option>
                       </select>
                     </div>
                     <div>
@@ -911,7 +964,7 @@
                 <!-- Tab B: Upload Custom Audio -->
                 <div id="audio-panel-upload" class="hidden space-y-3">
                   <p class="text-xs text-slate-400 leading-relaxed">
-                    Attach a short MP3, M4A, OGG, or WAV clip (max <strong class="text-amber-300">420 KB</strong> for instant free cloud vault storage).
+                    Attach a short MP3, M4A, OGG, or WAV clip (max <strong class="text-amber-300">450 KB</strong> for instant free cloud vault storage).
                   </p>
                   <label class="cursor-pointer flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-dashed border-cyan-400/35 hover:border-cyan-400 bg-slate-950/60 transition text-center">
                     <span class="text-2xl mb-1">🎵</span>
@@ -931,7 +984,7 @@
                 <!-- Tab C: Voice Note Recorder -->
                 <div id="audio-panel-record" class="hidden space-y-3">
                   <p class="text-xs text-slate-400 leading-relaxed">
-                    Record a personal voice greeting up to <strong class="text-amber-300">30 seconds</strong>. Compressed automatically for global playback.
+                    Record a personal voice greeting up to <strong class="text-amber-300">25 seconds</strong>. Compressed automatically for global playback.
                   </p>
                   <div class="flex items-center gap-2">
                     <button id="btn-record-toggle" type="button" class="flex-1 py-3 px-4 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 font-semibold text-xs flex items-center justify-center gap-2 transition min-h-[44px]">
@@ -1047,7 +1100,7 @@
                     OPEN 1 OF 3 • VERIFIED
                   </div>
                   <button id="btn-enter-singularity" class="portal-btn-pulse block mx-auto px-6 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-cyan-300 text-slate-950 font-display font-extrabold text-sm sm:text-base tracking-wider shadow-2xl hover:scale-105 active:scale-95 transition min-h-[54px]">
-                    ✦ ENTER VAULT &amp; PLAY GIFT ✦
+                    ★ TAP TO ENTER VAULT ★
                   </button>
                   <p class="text-[11px] text-cyan-200/90 mt-3 font-medium drop-shadow">Tap to enter 3D window &amp; start music</p>
                 </div>
@@ -1250,84 +1303,103 @@
   <audio id="reveal-custom-audio" loop playsinline class="hidden"></audio>
 
   <!-- =========================================================================
-       APPLICATION MODULE SCRIPT (FIREBASE FIRESTORE + 3D ENGINE + AUDIO + NASA CANVAS)
+       APPLICATION SCRIPT (FIREBASE REALTIME DB REST API + 3D ENGINE + AUDIO)
        ========================================================================= -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
+  <script>
     /* =========================================================================
-       1. CLOUD PERSISTENCE (FIREBASE AUTH + FIRESTORE)
-       Note for self-hosting on Vercel/Netlify: If running outside the hosted
-       environment, replace FALLBACK_FIREBASE_CONFIG with your own Firebase Web
-       App config object from console.firebase.google.com.
+       1. PRE-CONFIGURED CLOUD PERSISTENCE (FIREBASE REALTIME DATABASE REST API)
        ========================================================================= */
-    const FALLBACK_FIREBASE_CONFIG = null;
-
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'cosmic-vault-portal';
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    let cloudReady = false;
+    const DEFAULT_DB_URL = "https://cosmic-vault-2026-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const DB_STORAGE_KEY = "cosmic_vault_rtdb_url";
+    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+    const MAX_VAULT_OPENS = 3;
 
     const cloudDot = document.getElementById('cloud-dot');
     const cloudStatusText = document.getElementById('cloud-status-text');
+    const cloudStatusPill = document.getElementById('cloud-status-pill');
+
+    function getDbUrl() {
+      const saved = localStorage.getItem(DB_STORAGE_KEY);
+      const raw = (saved && saved.trim()) ? saved.trim() : DEFAULT_DB_URL;
+      return raw.replace(/\/+$/, '');
+    }
+
+    function getVaultEndpoint(cleanCode) {
+      return `${getDbUrl()}/vaults/${cleanCode}.json`;
+    }
 
     function setCloudStatus(state, label) {
       cloudStatusText.textContent = label;
-      cloudDot.className = 'w-2 h-2 rounded-full ' + (
-        state === 'online' ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' :
-        state === 'error' ? 'bg-rose-500' : 'bg-amber-400 animate-pulse'
-      );
-    }
-
-    async function initFirebaseCloud() {
-      try {
-        let firebaseConfig = FALLBACK_FIREBASE_CONFIG;
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          firebaseConfig = typeof __firebase_config === 'string'
-            ? JSON.parse(__firebase_config)
-            : __firebase_config;
-        }
-
-        if (!firebaseConfig || !firebaseConfig.apiKey) {
-          setCloudStatus('error', 'Cloud Config Needed');
-          showToast('Cloud config missing. Add your Firebase config to enable global sync.', 'error');
-          return;
-        }
-
-        const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-
-        // RULE 3: Authenticate FIRST before any Firestore operations
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          try {
-            const cred = await signInWithCustomToken(auth, __initial_auth_token);
-            currentUser = cred.user;
-          } catch (tokenErr) {
-            const cred = await signInAnonymously(auth);
-            currentUser = cred.user;
-          }
-        } else {
-          const cred = await signInAnonymously(auth);
-          currentUser = cred.user;
-        }
-
-        cloudReady = true;
-        setCloudStatus('online', 'Cloud Vault Online');
-      } catch (err) {
-        console.error('Firebase initialization error:', err);
-        setCloudStatus('error', 'Cloud Offline');
-        showToast('Could not connect to Cloud Vault. Check network connection.', 'error');
+      if (state === 'online') {
+        cloudStatusPill.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-950/75 hover:bg-emerald-900/80 border border-emerald-400/40 text-xs font-mono text-emerald-200 transition cursor-pointer';
+        cloudDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+      } else if (state === 'error') {
+        cloudStatusPill.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-950/80 hover:bg-rose-900/80 border border-rose-400/45 text-xs font-mono text-rose-200 transition cursor-pointer';
+        cloudDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      } else {
+        cloudStatusPill.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-700/80 text-xs font-mono text-slate-300 transition cursor-pointer';
+        cloudDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
       }
     }
 
-    // RULE 1: Strict public shared Firestore path for cross-device gift unlocking
-    function getVaultDocRef(normalizedCode) {
-      return doc(db, 'artifacts', appId, 'public', 'data', 'vaults', normalizedCode);
+    async function verifyCloudConnection(silent = true) {
+      try {
+        const res = await fetch(`${getDbUrl()}/vaults.json?shallow=true`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setCloudStatus('online', 'Cloud Connected');
+        if (!silent) showToast('Connected to Firebase Realtime Database!', 'success');
+        return true;
+      } catch (err) {
+        console.warn('Cloud verification warning:', err);
+        setCloudStatus('error', 'Cloud Unreachable');
+        if (!silent) showToast('Could not reach Firebase URL. Check internet or database rules.', 'error');
+        return false;
+      }
     }
+
+    // Advanced Cloud Settings Modal Handlers
+    const cloudModal = document.getElementById('cloud-settings-modal');
+    const cloudUrlInput = document.getElementById('input-cloud-db-url');
+
+    cloudStatusPill.addEventListener('click', () => {
+      cloudUrlInput.value = getDbUrl();
+      cloudModal.classList.remove('hidden');
+      cloudModal.classList.add('flex');
+    });
+
+    document.getElementById('btn-close-cloud-modal').addEventListener('click', () => {
+      cloudModal.classList.add('hidden');
+      cloudModal.classList.remove('flex');
+    });
+
+    cloudModal.addEventListener('click', (e) => {
+      if (e.target === cloudModal) {
+        cloudModal.classList.add('hidden');
+        cloudModal.classList.remove('flex');
+      }
+    });
+
+    document.getElementById('btn-reset-cloud-url').addEventListener('click', async () => {
+      localStorage.removeItem(DB_STORAGE_KEY);
+      cloudUrlInput.value = DEFAULT_DB_URL;
+      setCloudStatus('checking', 'Verifying...');
+      await verifyCloudConnection(false);
+    });
+
+    document.getElementById('btn-save-cloud-url').addEventListener('click', async () => {
+      const val = cloudUrlInput.value.trim().replace(/\/+$/, '');
+      if (!val.startsWith('https://')) {
+        showToast('Database URL must start with https://', 'error');
+        return;
+      }
+      localStorage.setItem(DB_STORAGE_KEY, val);
+      setCloudStatus('checking', 'Verifying...');
+      const ok = await verifyCloudConnection(false);
+      if (ok) {
+        cloudModal.classList.add('hidden');
+        cloudModal.classList.remove('flex');
+      }
+    });
 
     /* =========================================================================
        2. TOAST NOTIFICATION HELPER (NO alert() / confirm())
@@ -1394,7 +1466,7 @@
     let dustMotes = [];
     let bgParallaxX = 0, bgParallaxY = 0;
     let targetParallaxX = 0, targetParallaxY = 0;
-    let warpFactor = 0; // 0 = calm cosmic drift, 1 = hyper-warp plunge!
+    let warpFactor = 0; // 0 = calm cosmic drift, 1 = hyper-warp plunge
 
     function buildNebulaBackdrop(w, h) {
       const off = document.createElement('canvas');
@@ -1451,7 +1523,7 @@
         ctx.fillRect(0, 0, w, h);
       });
 
-      // Soft dark dust silhouette pockets to give realistic Carina cliff depth
+      // Soft dark dust silhouette pockets for Carina cliff depth
       for (let i = 0; i < 6; i++) {
         const px = w * (0.1 + i * 0.18);
         const py = h * (0.94 - (i % 2) * 0.08);
@@ -1471,7 +1543,6 @@
       const h = nebulaCanvas.height = window.innerHeight;
       nebulaBuffer = buildNebulaBackdrop(w, h);
 
-      // Background crisp stars
       const count = Math.min(300, Math.floor((w * h) / 4800));
       stars = Array.from({ length: count }, () => {
         const tintRoll = Math.random();
@@ -1515,7 +1586,6 @@
       ctx.translate(x, y);
       ctx.globalAlpha = 0.72 + twinkle * 0.28;
 
-      // Soft halo glow
       const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 0.75);
       halo.addColorStop(0, '#ffffff');
       halo.addColorStop(0.25, color);
@@ -1527,7 +1597,6 @@
 
       // 6-point JWST hexagonal diffraction spikes (angles: 0, 60, 120 deg)
       const spikeAngles = [0, Math.PI / 3, (2 * Math.PI) / 3];
-      ctx.strokeStyle = color;
       spikeAngles.forEach(angle => {
         ctx.save();
         ctx.rotate(angle);
@@ -1549,12 +1618,11 @@
       ctx.restore();
     }
 
-    function animateNebula(time) {
+    function animateNebula() {
       const w = nebulaCanvas.width;
       const h = nebulaCanvas.height;
       if (!nebulaBuffer) return;
 
-      // Smooth parallax interpolation
       bgParallaxX += (targetParallaxX - bgParallaxX) * 0.04;
       bgParallaxY += (targetParallaxY - bgParallaxY) * 0.04;
 
@@ -1564,7 +1632,6 @@
       const cx = w / 2;
       const cy = h / 2;
 
-      // Render stars (normal twinkle OR hyper-warp streaks!)
       for (const s of stars) {
         s.phase += s.speed;
         const tw = 0.5 + 0.5 * Math.sin(s.phase);
@@ -1591,7 +1658,6 @@
         }
       }
 
-      // Render JWST 6-spike stars
       for (const bs of jwstBrightStars) {
         bs.phase += 0.015;
         const tw = 0.5 + 0.5 * Math.sin(bs.phase);
@@ -1600,7 +1666,6 @@
         drawJWSTStar(nCtx, sx, sy, bs.size * (0.92 + tw * 0.14), bs.color, tw);
       }
 
-      // Render gentle floating dust motes
       nCtx.globalAlpha = 1;
       for (const m of dustMotes) {
         m.x += m.vx;
@@ -1673,7 +1738,7 @@
       for (const p of confettiPieces) {
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.22; // gravity
+        p.vy += 0.22;
         p.vx *= 0.99;
         p.rot += p.vRot;
         p.life -= 0.008;
@@ -1695,13 +1760,12 @@
 
     /* =========================================================================
        5. WEB AUDIO API COSMIC SOUNDTRACKS & VAULT SFX SYNTHESIZER
-       Guaranteed cross-device playback with 0 KB Firestore storage overhead!
        ========================================================================= */
     const SOUNDTRACKS = [
-      { id: 'interstellar', name: 'Interstellar Piano', desc: 'Warm arpeggiated piano & deep space pad', icon: '🎹' },
-      { id: 'birthday', name: 'Birthday Music Box', desc: 'Celestial glockenspiel Happy Birthday melody', icon: '🎂' },
-      { id: 'nebula', name: 'Nebula Dreamscape', desc: 'Lush evolving ambient synth & starlight chimes', icon: '🌌' },
-      { id: 'celebration', name: 'Golden Celebration', desc: 'Uplifting marimba & radiant chime chords', icon: '✨' }
+      { id: 'starlight', name: 'Starlight Music Box', desc: 'Crystalline celesta arpeggios & warm starlight pad', icon: '✨' },
+      { id: 'carina', name: 'Carina Nebula Harp', desc: 'Sweeping cosmic harp glissandos & deep nebula synth', icon: '🌌' },
+      { id: 'birthday', name: 'Cosmic Birthday Chimes', desc: 'Celestial glockenspiel Happy Birthday melody', icon: '🎂' },
+      { id: 'piano', name: 'Celestial Piano', desc: 'Warm expressive piano chords & interstellar harmonics', icon: '🎹' }
     ];
 
     class CosmicAudioEngine {
@@ -1735,7 +1799,6 @@
         }
       }
 
-      // Synthesize a single lush note
       playTone(freq, duration, type = 'triangle', volume = 0.25, attack = 0.02) {
         if (!this.ctx || !freq) return;
         const now = this.ctx.currentTime;
@@ -1754,7 +1817,6 @@
         osc.stop(now + duration + 0.05);
       }
 
-      // Vault Mechanical SFX
       playErrorAlarm() {
         this.ensureContext();
         this.playTone(145, 0.22, 'sawtooth', 0.22, 0.01);
@@ -1763,11 +1825,9 @@
 
       playUnlockSequence() {
         this.ensureContext();
-        // Heavy mechanical tumblers clicking open
         [320, 440, 587].forEach((f, i) => {
           setTimeout(() => this.playTone(f, 0.14, 'square', 0.12, 0.005), i * 160);
         });
-        // Deep wooden door creak + radiant cosmic swell
         setTimeout(() => {
           this.playTone(98, 1.4, 'triangle', 0.28, 0.25);
           this.playTone(293.66, 1.8, 'sine', 0.18, 0.35);
@@ -1784,7 +1844,6 @@
         });
       }
 
-      // Looping Soundtrack Player
       startPreset(trackId) {
         this.stopPreset();
         this.ensureContext();
@@ -1792,27 +1851,46 @@
         this.isPlaying = true;
         this.stepIdx = 0;
 
-        // Musical Sequences (frequencies in Hz)
         const sequences = {
-          interstellar: {
-            tempo: 320,
+          starlight: {
+            tempo: 280,
             run: (step) => {
-              const arp = [220, 329.63, 440, 329.63, 246.94, 329.63, 493.88, 329.63,
-                           261.63, 329.63, 523.25, 329.63, 246.94, 329.63, 493.88, 329.63];
-              const bass = [110, 123.47, 130.81, 98.0];
-              const note = arp[step % arp.length];
-              this.playTone(note, 1.15, 'triangle', 0.2, 0.02);
-              this.playTone(note * 2, 0.65, 'sine', 0.06, 0.03);
-              if (step % 4 === 0) {
-                const b = bass[Math.floor(step / 4) % bass.length];
-                this.playTone(b, 2.1, 'sine', 0.24, 0.15);
+              const pattern = [
+                523.25, 659.25, 783.99, 1046.5, 783.99, 659.25,
+                587.33, 739.99, 880.0, 1174.66, 880.0, 739.99,
+                659.25, 783.99, 987.77, 1318.5, 987.77, 783.99
+              ];
+              const f = pattern[step % pattern.length];
+              this.playTone(f, 0.65, 'sine', 0.19, 0.01);
+              this.playTone(f * 2, 0.35, 'triangle', 0.06, 0.01);
+              if (step % 6 === 0) {
+                const root = [261.63, 293.66, 329.63][Math.floor(step / 6) % 3];
+                this.playTone(root, 1.8, 'sine', 0.2, 0.1);
               }
+            }
+          },
+          carina: {
+            tempo: 760,
+            run: (step) => {
+              const chords = [
+                [196.0, 293.66, 392.0, 493.88],
+                [174.61, 261.63, 349.23, 440.0],
+                [164.81, 246.94, 329.63, 493.88],
+                [146.83, 220.0, 329.63, 440.0]
+              ];
+              if (step % 2 === 0) {
+                const chord = chords[Math.floor(step / 2) % chords.length];
+                chord.forEach((f, idx) => {
+                  setTimeout(() => this.playTone(f, 2.6, 'sine', 0.12, 0.35), idx * 70);
+                });
+              }
+              const harp = [587.33, 659.25, 783.99, 987.77, 1174.66];
+              this.playTone(harp[step % harp.length], 1.4, 'triangle', 0.09, 0.06);
             }
           },
           birthday: {
             tempo: 390,
             run: (step) => {
-              // Happy Birthday melody in C major (music box feel)
               const melody = [
                 392, 392, 440, 0, 392, 0, 523.25, 0, 493.88, 0, 0, 0,
                 392, 392, 440, 0, 392, 0, 587.33, 0, 523.25, 0, 0, 0,
@@ -1830,42 +1908,24 @@
               }
             }
           },
-          nebula: {
-            tempo: 780,
+          piano: {
+            tempo: 320,
             run: (step) => {
-              const chords = [
-                [196.0, 293.66, 392.0, 493.88],
-                [174.61, 261.63, 349.23, 440.0],
-                [164.81, 246.94, 329.63, 493.88],
-                [146.83, 220.0, 329.63, 440.0]
-              ];
-              if (step % 2 === 0) {
-                const chord = chords[Math.floor(step / 2) % chords.length];
-                chord.forEach(f => this.playTone(f, 2.8, 'sine', 0.11, 0.45));
-              }
-              const sparkle = [587.33, 659.25, 783.99, 987.77, 1174.66];
-              this.playTone(sparkle[step % sparkle.length], 1.4, 'triangle', 0.08, 0.08);
-            }
-          },
-          celebration: {
-            tempo: 280,
-            run: (step) => {
-              const pattern = [
-                523.25, 659.25, 783.99, 1046.5, 783.99, 659.25,
-                587.33, 739.99, 880.0, 1174.66, 880.0, 739.99,
-                659.25, 783.99, 987.77, 1318.5, 987.77, 783.99
-              ];
-              const f = pattern[step % pattern.length];
-              this.playTone(f, 0.55, 'triangle', 0.17, 0.01);
-              if (step % 6 === 0) {
-                const root = [261.63, 293.66, 329.63][Math.floor(step / 6) % 3];
-                this.playTone(root, 1.6, 'sine', 0.22, 0.08);
+              const arp = [220, 329.63, 440, 329.63, 246.94, 329.63, 493.88, 329.63,
+                           261.63, 329.63, 523.25, 329.63, 246.94, 329.63, 493.88, 329.63];
+              const bass = [110, 123.47, 130.81, 98.0];
+              const note = arp[step % arp.length];
+              this.playTone(note, 1.15, 'triangle', 0.2, 0.02);
+              this.playTone(note * 2, 0.65, 'sine', 0.06, 0.03);
+              if (step % 4 === 0) {
+                const b = bass[Math.floor(step / 4) % bass.length];
+                this.playTone(b, 2.1, 'sine', 0.24, 0.15);
               }
             }
           }
         };
 
-        const seq = sequences[trackId] || sequences.interstellar;
+        const seq = sequences[trackId] || sequences.starlight;
         const tick = () => {
           if (!this.isPlaying) return;
           seq.run(this.stepIdx++);
@@ -1886,7 +1946,7 @@
     const audioEngine = new CosmicAudioEngine();
 
     /* =========================================================================
-       6. WINDOW THEMES & STICKER ASSETS
+       6. WINDOW INTERIOR THEMES & COSMIC STICKER ASSETS
        ========================================================================= */
     const WINDOW_THEMES = [
       {
@@ -1902,14 +1962,14 @@
         bg: 'radial-gradient(circle at 75% 22%, rgba(34,211,238,0.4), transparent 52%), radial-gradient(circle at 25% 85%, rgba(56,189,248,0.28), transparent 60%), linear-gradient(160deg, #031322 0%, #0a2540 50%, #050b16 100%)'
       },
       {
-        id: 'crimson-nova',
-        name: 'Supernova',
+        id: 'supernova-crimson',
+        name: 'Supernova Crimson',
         swatch: 'linear-gradient(135deg, #4c0519, #be123c, #f59e0b)',
         bg: 'radial-gradient(circle at 25% 25%, rgba(244,63,94,0.38), transparent 55%), radial-gradient(circle at 80% 80%, rgba(251,191,36,0.35), transparent 58%), linear-gradient(150deg, #1b0612 0%, #310a24 52%, #130714 100%)'
       },
       {
-        id: 'royal-midnight',
-        name: 'Midnight',
+        id: 'deep-midnight',
+        name: 'Deep Midnight',
         swatch: 'linear-gradient(135deg, #0f172a, #312e81, #eab308)',
         bg: 'radial-gradient(circle at 50% 15%, rgba(129,140,248,0.32), transparent 55%), radial-gradient(circle at 50% 95%, rgba(250,204,21,0.25), transparent 60%), linear-gradient(170deg, #060918 0%, #15193d 55%, #090d1f 100%)'
       },
@@ -1921,7 +1981,7 @@
       }
     ];
 
-    const STICKERS = ['🎂', '🎁', '🚀', '✨', '💖', '🏆', '🥂', '🪐', '🎉', '🌸', '👑', '🌟'];
+    const STICKERS = ['🎂', '🎉', '🎁', '💖', '🌟', '🚀', '🪐', '✨', '🥂', '👑', '🌸', '💫'];
 
     /* =========================================================================
        7. APPLICATION STATE
@@ -1939,13 +1999,12 @@
       selectedId: null,
       editorPreview3D: false,
       audio: {
-        mode: 'preset', // 'preset' | 'custom'
-        presetId: 'interstellar',
-        label: 'Interstellar Piano',
+        mode: 'preset',
+        presetId: 'starlight',
+        label: 'Starlight Music Box',
         dataUrl: null
       },
       sealedCode: null,
-      // Receive / Reveal state
       activeVault: null,
       revealTiltEnabled: true,
       revealAudioPlaying: false,
@@ -1956,7 +2015,6 @@
        8. VIEW & STEP NAVIGATION
        ========================================================================= */
     function switchView(viewName) {
-      // Stop any running audio when switching views
       stopAllAudio();
       state.view = viewName;
 
@@ -2115,7 +2173,7 @@
           x: 50,
           y: 54,
           scale: 92,
-          font: 'sans',
+          font: 'poppins',
           color: '#ffffff',
           glow: false,
           depth: 2
@@ -2154,7 +2212,6 @@
     }
 
     function initThemeAndStickerPalettes() {
-      // Theme buttons
       const themePicker = document.getElementById('theme-picker');
       themePicker.innerHTML = '';
       WINDOW_THEMES.forEach(t => {
@@ -2175,7 +2232,6 @@
       });
       highlightActiveTheme();
 
-      // Sticker palette
       const stickerPalette = document.getElementById('sticker-palette');
       stickerPalette.innerHTML = '';
       STICKERS.forEach(st => {
@@ -2202,7 +2258,6 @@
         stickerPalette.appendChild(btn);
       });
 
-      // Built-in Soundtracks List
       const presetPanel = document.getElementById('audio-panel-preset');
       presetPanel.innerHTML = '';
       SOUNDTRACKS.forEach(tr => {
@@ -2243,7 +2298,7 @@
 
         presetPanel.appendChild(row);
       });
-      highlightSelectedPreset();
+      selectAudioPreset('starlight', 'Starlight Music Box');
     }
 
     function selectAudioPreset(trackId, label) {
@@ -2279,7 +2334,6 @@
       return depth === 3 ? 68 : depth === 2 ? 40 : 18;
     }
 
-    // Build DOM Node for a Stage Element (Used in both Editor & Reveal!)
     function createStageItemDOM(item, options = {}) {
       const { isEditor = false, is3DActive = false } = options;
       const el = document.createElement('div');
@@ -2296,15 +2350,18 @@
       if (item.type === 'text') {
         const fontClass = {
           display: 'font-display font-bold tracking-wide',
+          poppins: 'font-poppins font-medium',
           script: 'font-script font-bold',
-          sans: 'font-sans font-medium',
-          mono: 'font-mono font-semibold'
-        }[item.font || 'sans'];
+          orbitron: 'font-orbitron font-bold tracking-wider',
+          sans: 'font-poppins font-medium',
+          mono: 'font-orbitron font-semibold'
+        }[item.font || 'poppins'];
 
         el.className += ` max-w-[82%] text-center whitespace-pre-line leading-snug px-3 py-1.5 rounded-xl ${fontClass}`;
         el.style.color = item.color || '#ffffff';
         el.style.fontSize = item.font === 'display' ? 'clamp(1rem, 3.2vw, 1.85rem)' :
                             item.font === 'script' ? 'clamp(1.1rem, 3.4vw, 1.9rem)' :
+                            item.font === 'orbitron' ? 'clamp(0.88rem, 2.5vw, 1.35rem)' :
                             'clamp(0.82rem, 2.2vw, 1.15rem)';
         el.style.textShadow = item.glow
           ? `0 0 18px ${item.color || '#fbbf24'}, 0 4px 12px rgba(0,0,0,0.9)`
@@ -2332,7 +2389,6 @@
         }
       }
 
-      // Unified Pointer Dragging inside Editor (Works seamlessly on Android touch & Desktop mouse!)
       if (isEditor) {
         el.addEventListener('pointerdown', (e) => {
           if (state.editorPreview3D) return;
@@ -2397,7 +2453,6 @@
       });
     }
 
-    // Deselect when tapping empty stage area
     document.getElementById('editor-stage').addEventListener('pointerdown', (e) => {
       if (e.target.id === 'editor-stage' || e.target.id === 'editor-backdrop' || e.target.id === 'editor-items-layer') {
         state.selectedId = null;
@@ -2423,7 +2478,8 @@
       if (item.type === 'text') {
         textCtrls.classList.remove('hidden');
         document.getElementById('inspect-text-input').value = item.content;
-        document.getElementById('inspect-font').value = item.font || 'sans';
+        const normalizedFont = item.font === 'sans' ? 'poppins' : item.font === 'mono' ? 'orbitron' : (item.font || 'poppins');
+        document.getElementById('inspect-font').value = normalizedFont;
         document.getElementById('inspect-glow-btn').textContent = item.glow ? '✨ Neon Glow: ON' : '✨ Neon Glow: OFF';
       } else {
         textCtrls.classList.add('hidden');
@@ -2442,7 +2498,6 @@
       });
     }
 
-    // Inspector Event Listeners
     document.getElementById('inspect-text-input').addEventListener('input', (e) => {
       const item = state.elements.find(el => el.id === state.selectedId);
       if (!item) return;
@@ -2508,7 +2563,6 @@
       updatePayloadMeter();
     });
 
-    // Add New Message
     document.getElementById('btn-add-text').addEventListener('click', () => {
       const item = {
         id: 'el-' + Math.random().toString(36).slice(2, 8),
@@ -2517,7 +2571,7 @@
         x: 50,
         y: 50,
         scale: 100,
-        font: 'sans',
+        font: 'poppins',
         color: '#ffffff',
         glow: false,
         depth: 2
@@ -2529,14 +2583,14 @@
       updatePayloadMeter();
     });
 
-    // Add & Auto-Compress Picture (Max 680px JPEG via Offscreen Canvas so Firestore saves reliably!)
+    // Auto-Compress Uploaded Pictures via Offscreen Canvas (Max 600px JPEG)
     document.getElementById('input-photo-upload').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       e.target.value = '';
       if (!file) return;
 
       try {
-        const compressedDataUrl = await compressImageToJpeg(file, 680, 0.72);
+        const compressedDataUrl = await compressImageToJpeg(file, 600, 0.72);
         const item = {
           id: 'el-' + Math.random().toString(36).slice(2, 8),
           type: 'photo',
@@ -2563,7 +2617,7 @@
       }
     });
 
-    function compressImageToJpeg(file, maxDim = 680, quality = 0.72) {
+    function compressImageToJpeg(file, maxDim = 600, quality = 0.72) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = reject;
@@ -2588,8 +2642,7 @@
             ctx.drawImage(img, 0, 0, width, height);
 
             let out = canvas.toDataURL('image/jpeg', quality);
-            // Extra safeguard if image is still dense (> 160KB)
-            if (out.length > 165000) {
+            if (out.length > 155000) {
               out = canvas.toDataURL('image/jpeg', 0.52);
             }
             resolve(out);
@@ -2600,7 +2653,6 @@
       });
     }
 
-    // Editor Live 3D Tilt Preview Toggle
     const editorStageEl = document.getElementById('editor-stage');
     document.getElementById('btn-toggle-editor-3d').addEventListener('click', () => {
       state.editorPreview3D = !state.editorPreview3D;
@@ -2612,12 +2664,11 @@
       renderEditorStage();
     });
 
-    // Reusable 3D Parallax Tilt Binder (Mouse + Android Touch Drag)
     function attach3DTilt(stageEl, isEnabledFn) {
       const applyTilt = (clientX, clientY) => {
         if (!isEnabledFn()) return;
         const rect = stageEl.getBoundingClientRect();
-        const nx = ((clientX - rect.left) / rect.width) * 2 - 1; // -1..1
+        const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
         const ny = ((clientY - rect.top) / rect.height) * 2 - 1;
         const rotY = Math.max(-18, Math.min(18, nx * 16));
         const rotX = Math.max(-16, Math.min(16, -ny * 14));
@@ -2647,6 +2698,18 @@
     attach3DTilt(editorStageEl, () => state.editorPreview3D);
     attach3DTilt(document.getElementById('reveal-stage'), () => state.revealTiltEnabled);
 
+    // Subtle Mobile Gyroscope Tilt on Reveal Stage
+    window.addEventListener('deviceorientation', (e) => {
+      if (state.view !== 'reveal' || !state.revealTiltEnabled) return;
+      if (e.gamma === null || e.beta === null) return;
+      const rotY = Math.max(-14, Math.min(14, e.gamma * 0.45));
+      const rotX = Math.max(-14, Math.min(14, (e.beta - 45) * 0.35));
+      const stageEl = document.getElementById('reveal-stage');
+      if (stageEl) {
+        stageEl.style.transform = `rotateX(${-rotX}deg) rotateY(${rotY}deg)`;
+      }
+    }, { passive: true });
+
     /* =========================================================================
        11. BACKGROUND AUDIO TABS: UPLOAD CUSTOM MP3 & RECORD VOICE NOTE
        ========================================================================= */
@@ -2664,14 +2727,14 @@
       });
     });
 
-    // Custom Audio File Upload (Capped at ~420KB raw so base64 stays safely under Firestore 1MB limit)
+    // Custom Audio File Upload (Up to 450 KB stored as Base64 data URL)
     document.getElementById('input-audio-upload').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       e.target.value = '';
       if (!file) return;
 
-      if (file.size > 430 * 1024) {
-        showToast(`File is ${Math.round(file.size / 1024)} KB. Please choose a clip under 420 KB (15-30s), record a Voice Note, or pick a Built-in Soundtrack.`, 'error');
+      if (file.size > 455 * 1024) {
+        showToast(`File is ${Math.round(file.size / 1024)} KB. Please choose a clip under 450 KB, record a Voice Note, or pick a Built-in Soundtrack.`, 'error');
         return;
       }
 
@@ -2700,7 +2763,7 @@
       reader.readAsDataURL(file);
     });
 
-    // In-Browser Voice Note Recorder (MediaRecorder at 24kbps, max 30s)
+    // In-Browser Voice Note Recorder (Up to 25 seconds via MediaRecorder)
     let mediaRecorder = null;
     let recordedChunks = [];
     let recordSeconds = 0;
@@ -2765,7 +2828,7 @@
         recordInterval = setInterval(() => {
           recordSeconds++;
           document.getElementById('record-timer').textContent = `00:${String(recordSeconds).padStart(2, '0')}`;
-          if (recordSeconds >= 30) {
+          if (recordSeconds >= 25) {
             stopVoiceRecording();
           }
         }, 1000);
@@ -2804,10 +2867,9 @@
     }
 
     /* =========================================================================
-       12. STEP 3: SEAL VAULT IN FIREBASE FIRESTORE & GENERATE 12-DIGIT CODE
+       12. STEP 3: SEAL VAULT IN FIREBASE REALTIME DB & GENERATE 12-DIGIT CODE
        ========================================================================= */
     function generateVaultCode() {
-      // Unambiguous uppercase alphanumeric set (no 0/O, 1/I/L)
       const chars = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
       const arr = new Uint32Array(12);
       crypto.getRandomValues(arr);
@@ -2825,7 +2887,6 @@
 
     function normalizeCode(str) {
       if (!str) return '';
-      // If user pasted a full URL containing ?code=XXXX-XXXX-XXXX, extract it!
       const match = String(str).match(/code=([A-Za-z0-9-]+)/i);
       const target = match ? match[1] : String(str);
       return target.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 12);
@@ -2834,13 +2895,8 @@
     document.getElementById('btn-back-step-1').addEventListener('click', () => setSendStep(1));
 
     document.getElementById('btn-seal-vault').addEventListener('click', async () => {
-      if (!cloudReady || !currentUser || !db) {
-        showToast('Cloud connection is not ready yet. Please wait a moment and try again.', 'error');
-        return;
-      }
-
       const payloadKB = Math.round(estimatePayloadBytes() / 1024);
-      if (payloadKB > 880) {
+      if (payloadKB > 900) {
         showToast(`Vault is too large (${payloadKB} KB). Keep total under 850 KB by removing a photo or shortening custom audio.`, 'error');
         return;
       }
@@ -2854,15 +2910,14 @@
         audioEngine.stopPreset();
         const rawCode = generateVaultCode();
         const now = Date.now();
-        const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-        const expiresAt = now + sevenDaysMs;
+        const expiresAt = now + SEVEN_DAYS_MS;
 
         const vaultRecord = {
           code: rawCode,
           formattedCode: formatVaultCode(rawCode),
           createdAt: now,
           expiresAt: expiresAt,
-          maxOpens: 3,
+          maxOpens: MAX_VAULT_OPENS,
           openCount: 0,
           occasion: getResolvedOccasion(),
           eventDate: state.eventDate,
@@ -2870,12 +2925,20 @@
           senderName: state.senderName || 'A Friend',
           cardTheme: state.cardTheme,
           elements: state.elements,
-          audio: state.audio,
-          creatorUid: currentUser.uid
+          audio: state.audio
         };
 
-        await setDoc(getVaultDocRef(rawCode), vaultRecord);
+        const response = await fetch(getVaultEndpoint(rawCode), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(vaultRecord)
+        });
 
+        if (!response.ok) {
+          throw new Error(`Cloud database responded with HTTP ${response.status}`);
+        }
+
+        setCloudStatus('online', 'Cloud Connected');
         state.sealedCode = rawCode;
         document.getElementById('sealed-recipient-name').textContent = vaultRecord.recipientName;
         document.getElementById('sealed-code-display').textContent = vaultRecord.formattedCode;
@@ -2885,10 +2948,11 @@
         setSendStep(3);
         audioEngine.playWarpChime();
         burstConfetti(70);
-        showToast('Vault sealed in the cloud! Ready to share worldwide.', 'success');
+        showToast('Vault sealed in Firebase Cloud! Ready to share worldwide.', 'success');
       } catch (err) {
         console.error('Failed to seal vault:', err);
-        showToast('Could not save vault to cloud. Please check connection or reduce media size.', 'error');
+        setCloudStatus('error', 'Cloud Unreachable');
+        showToast('Could not save vault to Firebase. Check your internet connection or database rules.', 'error');
       } finally {
         btn.disabled = false;
         btn.innerHTML = originalHtml;
@@ -2949,12 +3013,12 @@
       state.elements = [];
       state.selectedId = null;
       state.sealedCode = null;
-      selectAudioPreset('interstellar', 'Interstellar Piano');
+      selectAudioPreset('starlight', 'Starlight Music Box');
       setSendStep(1);
     });
 
     /* =========================================================================
-       13. RECEIVE VAULT: CLOUD VALIDATION, 3D OAK DOOR UNLOCK & SINGULARITY
+       13. RECEIVE VAULT: FIREBASE REST API VALIDATION, 7-DAY EXPIRY, 3-OPEN LIMIT
        ========================================================================= */
     const codeInput = document.getElementById('input-vault-code');
     const clearCodeBtn = document.getElementById('btn-clear-code');
@@ -2993,11 +3057,25 @@
       vaultFeedback.classList.add('hidden');
     }
 
+    function spawnPadlockGoldenParticles() {
+      const container = document.getElementById('vault-door-frame');
+      for (let i = 0; i < 24; i++) {
+        const spark = document.createElement('span');
+        spark.className = 'lock-spark';
+        const angle = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.25;
+        const dist = 70 + Math.random() * 110;
+        spark.style.setProperty('--sx', `${Math.cos(angle) * dist}px`);
+        spark.style.setProperty('--sy', `${Math.sin(angle) * dist}px`);
+        container.appendChild(spark);
+        setTimeout(() => spark.remove(), 1000);
+      }
+    }
+
     function triggerDoorError(message) {
       audioEngine.playErrorAlarm();
       vaultFrame.classList.add('vault-error-state');
       vaultArchway.classList.remove('vault-error-shake');
-      void vaultArchway.offsetWidth; // restart animation
+      void vaultArchway.offsetWidth;
       vaultArchway.classList.add('vault-error-shake');
 
       vaultFeedback.textContent = '⚠ ' + message;
@@ -3016,59 +3094,68 @@
         return;
       }
 
-      if (!cloudReady || !currentUser || !db) {
-        triggerDoorError('CLOUD CONNECTION NOT READY — PLEASE WAIT A SECOND');
-        return;
-      }
-
       const unlockBtn = document.getElementById('btn-unlock-vault');
       const prevText = unlockBtn.textContent;
       unlockBtn.disabled = true;
       unlockBtn.textContent = 'Verifying...';
 
       try {
-        const ref = getVaultDocRef(normCode);
-        const snap = await getDoc(ref);
+        const endpoint = getVaultEndpoint(normCode);
+        const res = await fetch(endpoint, { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const vaultData = await res.json();
 
         // 1. Existence check
-        if (!snap.exists()) {
+        if (!vaultData) {
           triggerDoorError('ACCESS DENIED — VAULT CODE NOT RECOGNIZED');
           return;
         }
 
-        const vaultData = snap.data();
         const now = Date.now();
-        const maxOpens = vaultData.maxOpens || 3;
-        const currentOpens = vaultData.openCount || 0;
+        const maxOpens = vaultData.maxOpens || MAX_VAULT_OPENS;
+        const currentOpens = Number(vaultData.openCount || 0);
 
-        // 2. Strict 7-day Expiration Check
+        // 2. Strict 7-day Expiration Check + DELETE from Firebase if expired
         if (vaultData.expiresAt && now > vaultData.expiresAt) {
+          fetch(endpoint, { method: 'DELETE' }).catch(() => {});
           triggerDoorError('VAULT EXPIRED — 7-DAY TIME WINDOW PASSED');
           return;
         }
 
         // 3. Strict Max 3 Opens Check
         if (currentOpens >= maxOpens) {
-          triggerDoorError(`VAULT PERMANENTLY SEALED — MAXIMUM ${maxOpens} OF ${maxOpens} OPENS REACHED`);
+          triggerDoorError(`MAXIMUM ${maxOpens} OPENS REACHED — VAULT PERMANENTLY SEALED`);
           return;
         }
 
-        // 4. Valid! Increment openCount in Firestore immediately so limit persists globally
+        // 4. Valid! Increment openCount in Firebase via PATCH
         const newOpenCount = currentOpens + 1;
-        await updateDoc(ref, {
-          openCount: newOpenCount,
-          lastOpenedAt: now
+        const patchRes = await fetch(endpoint, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            openCount: newOpenCount,
+            lastOpenedAt: now
+          })
         });
 
+        if (!patchRes.ok) {
+          throw new Error(`PATCH failed with HTTP ${patchRes.status}`);
+        }
+
+        setCloudStatus('online', 'Cloud Connected');
         vaultData.openCount = newOpenCount;
         state.activeVault = vaultData;
 
-        // Trigger Cinematic Oak Door Unlock Sequence!
         vaultFeedback.textContent = `✦ ACCESS GRANTED — OPEN ${newOpenCount} OF ${maxOpens} — UNLOCKING VAULT...`;
         vaultFeedback.className = 'mt-4 p-3.5 rounded-xl text-xs font-mono text-center tracking-wide bg-emerald-950/90 border border-emerald-400/60 text-emerald-200';
         vaultFeedback.classList.remove('hidden');
 
         audioEngine.playUnlockSequence();
+        spawnPadlockGoldenParticles();
 
         setTimeout(() => {
           vaultFrame.classList.add('vault-unlocked');
@@ -3078,7 +3165,7 @@
         setTimeout(() => {
           const badge = document.getElementById('portal-open-badge');
           badge.textContent = newOpenCount === maxOpens
-            ? `FINAL OPENING (${newOpenCount} OF ${maxOpens})`
+            ? `⚠️ FINAL OPENING (${newOpenCount} OF ${maxOpens})`
             : `OPEN ${newOpenCount} OF ${maxOpens} • VERIFIED`;
           portalOverlay.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
           portalOverlay.classList.add('opacity-100', 'scale-100', 'pointer-events-auto');
@@ -3086,6 +3173,7 @@
 
       } catch (err) {
         console.error('Vault lookup error:', err);
+        setCloudStatus('error', 'Cloud Unreachable');
         triggerDoorError('CONNECTION INTERRUPTED — UNABLE TO REACH CLOUD VAULT');
       } finally {
         unlockBtn.disabled = false;
@@ -3093,14 +3181,12 @@
       }
     });
 
-    // Interactive Portal Entry Button (Unlocks Web Audio & HTML5 <audio> on Android/Chrome!)
+    // Interactive Portal Entry Button (Click gesture guarantees smooth audio on Chrome & Android!)
     document.getElementById('btn-enter-singularity').addEventListener('click', () => {
       if (!state.activeVault) return;
 
-      // Unlock & immediately start gift audio inside the direct user tap gesture
       startActiveVaultAudio(state.activeVault.audio);
 
-      // Brief exhilarating hyper-warp plunge on the NASA background
       audioEngine.playWarpChime();
       const warpStart = performance.now();
       const runWarp = (now) => {
@@ -3124,6 +3210,9 @@
         document.getElementById('nav-home-btn').classList.remove('hidden');
         state.view = 'reveal';
         burstConfetti(140);
+        if ((state.activeVault.openCount || 1) >= (state.activeVault.maxOpens || MAX_VAULT_OPENS)) {
+          showToast('Warning: This is the 3rd and final opening of this vault!', 'info');
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }, 620);
     });
@@ -3141,15 +3230,16 @@
     }
 
     function renderRevealView(vault) {
-      const maxOpens = vault.maxOpens || 3;
+      const maxOpens = vault.maxOpens || MAX_VAULT_OPENS;
       const openCount = vault.openCount || 1;
       const remTime = formatRemainingTime(vault.expiresAt);
 
       const statusPill = document.getElementById('reveal-status-pill');
-      statusPill.textContent = `Open ${openCount} of ${maxOpens} • Expires in ${remTime}`;
       if (openCount >= maxOpens) {
+        statusPill.textContent = `⚠️ Open ${openCount} of ${maxOpens} (Final View) • Expires in ${remTime}`;
         statusPill.className = 'px-3.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/60 text-amber-200 font-mono text-xs';
       } else {
+        statusPill.textContent = `Open ${openCount} of ${maxOpens} • Expires in ${remTime}`;
         statusPill.className = 'px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 font-mono text-xs';
       }
 
@@ -3161,7 +3251,6 @@
       document.getElementById('reveal-names-line').innerHTML =
         `For <strong class="text-white">${escapeHtml(vault.recipientName || 'You')}</strong> • From <strong class="text-amber-300">${escapeHtml(vault.senderName || 'A Friend')}</strong>`;
 
-      // Render 3D Window Stage
       document.getElementById('reveal-backdrop').style.background = getThemeBg(vault.cardTheme);
       const layer = document.getElementById('reveal-items-layer');
       layer.innerHTML = '';
@@ -3174,8 +3263,7 @@
         layer.appendChild(node);
       });
 
-      // Audio Track Info
-      const audioCfg = vault.audio || { mode: 'preset', presetId: 'interstellar', label: 'Interstellar Piano' };
+      const audioCfg = vault.audio || { mode: 'preset', presetId: 'starlight', label: 'Starlight Music Box' };
       document.getElementById('reveal-audio-title').textContent = audioCfg.label || 'Cosmic Soundtrack';
       document.getElementById('reveal-audio-subtitle').textContent =
         audioCfg.mode === 'custom' ? 'Attached Gift Audio / Voice Note' : 'Built-in Cosmic Soundtrack';
@@ -3183,7 +3271,7 @@
     }
 
     function startActiveVaultAudio(audioCfg) {
-      const cfg = audioCfg || { mode: 'preset', presetId: 'interstellar', label: 'Interstellar Piano' };
+      const cfg = audioCfg || { mode: 'preset', presetId: 'starlight', label: 'Starlight Music Box' };
       const customEl = document.getElementById('reveal-custom-audio');
       audioEngine.stopPreset();
       customEl.pause();
@@ -3203,7 +3291,7 @@
         state.revealAudioPlaying = true;
       } else {
         audioEngine.setMuted(state.revealAudioMuted);
-        audioEngine.startPreset(cfg.presetId || 'interstellar');
+        audioEngine.startPreset(cfg.presetId || 'starlight');
         state.revealAudioPlaying = true;
       }
       updateRevealAudioUI();
@@ -3221,7 +3309,7 @@
 
     document.getElementById('btn-audio-playpause').addEventListener('click', () => {
       if (!state.activeVault) return;
-      const cfg = state.activeVault.audio || { mode: 'preset', presetId: 'interstellar' };
+      const cfg = state.activeVault.audio || { mode: 'preset', presetId: 'starlight' };
       const customEl = document.getElementById('reveal-custom-audio');
 
       if (state.revealAudioPlaying) {
@@ -3233,7 +3321,7 @@
           if (!customEl.src) customEl.src = cfg.dataUrl;
           customEl.play().catch(() => {});
         } else {
-          audioEngine.startPreset(cfg.presetId || 'interstellar');
+          audioEngine.startPreset(cfg.presetId || 'starlight');
         }
         state.revealAudioPlaying = true;
       }
@@ -3266,7 +3354,6 @@
       if (state.activeVault) renderRevealView(state.activeVault);
     });
 
-    // Photo Lightbox Modal
     function openPhotoLightbox(src) {
       const lb = document.getElementById('photo-lightbox');
       document.getElementById('lightbox-img').src = src;
@@ -3307,7 +3394,6 @@
       setSendStep(1);
     });
 
-    // Step pill click navigation (between Step 1 and Step 2)
     document.querySelectorAll('.step-pill').forEach(btn => {
       btn.addEventListener('click', () => {
         const target = Number(btn.dataset.stepNav);
@@ -3317,17 +3403,17 @@
       });
     });
 
-    // Startup Sequence
-    window.addEventListener('load', async () => {
+    window.addEventListener('load', () => {
       initNebulaField();
       resizeConfettiCanvas();
       requestAnimationFrame(animateNebula);
       initThemeAndStickerPalettes();
       updateDateBadge();
 
-      await initFirebaseCloud();
+      // Verify Firebase Realtime Database connection silently in background
+      verifyCloudConnection(true);
 
-      // Check URL query parameter for direct gift link (?code=XXXX-XXXX-XXXX)
+      // Auto-open Receiver Gateway when shared with ?code=XXXX-XXXX-XXXX
       const params = new URLSearchParams(window.location.search);
       const urlCode = params.get('code');
       if (urlCode) {
