@@ -1,14 +1,64 @@
+I have updated your application to include **customizable vault open limits** (from 1 open up to **Unlimited**) and a **customizable expiry timer** (from 24 hours up to **Never Expires**), alongside all the production fixes from the audit.
+
+### Key Upgrades Included
+
+* **Customizable Vault Rules (Step 1):** Senders can choose **1, 3, 5, 10, Custom (1–999), or Unlimited** opens, and set the expiry timer to **24 Hours, 3 Days, 7 Days, 14 Days, 30 Days, Custom (Hours/Days), or Never Expires**.
+* **Fixed Firebase Connection & Removed Admin Modal:** Stripped the exposed `Cloud Backend Settings` modal and root `/vaults.json` probe (which triggered `Cloud Unreachable` when listing was restricted) and added proper `401/403` handling when a vault hits its server-side limit.
+* **True SPA Navigation & Auto-Save Drafts:** Synced views and steps with the browser History API (`pushState` / `popstate`) so mobile and desktop **Back** buttons work without exiting the site, and added `localStorage` auto-save so refreshing does not erase an in-progress gift.
+* **iOS Safari Audio & Gyroscope Support:** Added `DeviceOrientationEvent.requestPermission()` on vault entry for iPhone 3D tilt, fixed `MediaRecorder` MIME handling for iOS voice notes, and added `.load()` calls before playing Base64 audio clips.
+* **Unified `800 KB` Ceiling, Social Preview Tags & Polish:** Standardized payload limits to `800 KB`, added Open Graph / Twitter Card meta tags for WhatsApp and iMessage previews, aligned soundtrack titles and `"12-character code"` labels, and added subtle backing behind neon text for WCAG contrast.
+
+---
+
+### 1. Firebase Realtime Database Security Rules
+
+In your **Firebase Console → Realtime Database → Rules**, replace your existing rules with the JSON below and click **Publish**. This prevents visitors from listing all vaults while enforcing your custom open limits and expiry timers on the server:
+
+```json
+{
+  "rules": {
+    "vaults": {
+      ".read": false,
+      ".write": false,
+      "$code": {
+        ".read": "!data.exists() || ((data.child('expiresAt').val() == null || now < data.child('expiresAt').val()) && (data.child('maxOpens').val() == null || data.child('openCount').val() < data.child('maxOpens').val()))",
+        ".write": "(!data.exists() && newData.exists() && $code.matches(/^[A-Z0-9]{12}$/) && newData.child('openCount').val() == 0 && (newData.child('maxOpens').val() == null || (newData.child('maxOpens').isNumber() && newData.child('maxOpens').val() >= 1 && newData.child('maxOpens').val() <= 999)) && (newData.child('expiresAt').val() == null || (newData.child('expiresAt').isNumber() && newData.child('expiresAt').val() > now))) || (data.exists() && newData.exists() && (data.child('expiresAt').val() == null || now < data.child('expiresAt').val()) && (data.child('maxOpens').val() == null || data.child('openCount').val() < data.child('maxOpens').val()) && newData.child('openCount').val() == data.child('openCount').val() + 1 && newData.child('code').val() == data.child('code').val() && newData.child('expiresAt').val() == data.child('expiresAt').val() && newData.child('maxOpens').val() == data.child('maxOpens').val()) || (data.exists() && !newData.exists() && data.child('expiresAt').val() != null && now >= data.child('expiresAt').val())"
+      }
+    }
+  }
+}
+
+```
+
+---
+
+### 2. Production-Ready `index.html`
+
+Save the complete code below as `index.html` and deploy it to GitHub Pages, Vercel, or Cloudflare Pages:
+
+```html
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cosmic Vault — Virtual 3D Gift Portal</title>
-<meta name="google-site-verification" content="faHxbVEBqBTvJ7uBPoqWsce15iJyV0WCEOXvHY927jE" />
+  <meta name="theme-color" content="#02040a" />
+  <title>Cosmic Vault — Interactive 3D Virtual Gift Portal</title>
+  <meta name="description" content="Seal an interactive 3D gift window with glowing messages, framed memories, cosmic stickers, and music. Unlockable worldwide with a 12-character vault key." />
+
+  <!-- Open Graph & Social Link Preview Tags -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Cosmic Vault" />
+  <meta property="og:title" content="Cosmic Vault — You've Received a 3D Virtual Gift" />
+  <meta property="og:description" content="Enter your 12-character vault key to swing open the cosmic doors and experience an interactive 3D virtual gift with music." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Cosmic Vault — Interactive 3D Virtual Gift Portal" />
+  <meta name="twitter:description" content="Craft and unlock interactive 3D virtual gift windows with photos, glowing messages, and custom soundtracks." />
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Google Fonts: Cinzel, Poppins, Dancing Script, Orbitron, Plus Jakarta Sans & JetBrains Mono -->
+  <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Dancing+Script:wght@600;700&family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -41,9 +91,6 @@
   </script>
 
   <style>
-    /* =========================================================================
-       CORE LAYOUT & NASA COSMIC GLASSMORPHISM
-       ========================================================================= */
     :root {
       --gold-glow: rgba(251, 191, 36, 0.35);
       --cyan-glow: rgba(34, 211, 238, 0.35);
@@ -60,7 +107,6 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* Fullscreen NASA JWST Nebula Background Canvas */
     #nebula-canvas {
       position: fixed;
       inset: 0;
@@ -70,7 +116,6 @@
       pointer-events: none;
     }
 
-    /* Confetti Overlay Canvas */
     #confetti-canvas {
       position: fixed;
       inset: 0;
@@ -81,7 +126,7 @@
     }
 
     .glass-panel {
-      background: linear-gradient(145deg, rgba(10, 16, 30, 0.78), rgba(5, 9, 18, 0.88));
+      background: linear-gradient(145deg, rgba(10, 16, 30, 0.8), rgba(5, 9, 18, 0.9));
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(251, 191, 36, 0.22);
@@ -89,7 +134,7 @@
     }
 
     .glass-cyan {
-      background: linear-gradient(145deg, rgba(8, 20, 34, 0.8), rgba(4, 10, 20, 0.9));
+      background: linear-gradient(145deg, rgba(8, 20, 34, 0.82), rgba(4, 10, 20, 0.92));
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(34, 211, 238, 0.28);
@@ -103,14 +148,13 @@
       background-clip: text;
     }
 
-    /* Custom Slim Scrollbars */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: rgba(2, 4, 10, 0.6); }
     ::-webkit-scrollbar-thumb { background: rgba(251, 191, 36, 0.35); border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: rgba(251, 191, 36, 0.6); }
 
     /* =========================================================================
-       ULTRA-REALISTIC 3D WEATHERED OAK & FORGED IRON VAULT DOORS
+       3D WEATHERED OAK & FORGED IRON VAULT DOORS
        ========================================================================= */
     .vault-archway {
       position: relative;
@@ -131,7 +175,6 @@
       border: 2px solid rgba(148, 163, 184, 0.25);
     }
 
-    /* Inner recessed stone bevel */
     .vault-door-frame {
       position: relative;
       width: 100%;
@@ -146,7 +189,6 @@
       transform-style: preserve-3d;
     }
 
-    /* Singularity / Cosmic Portal revealed behind the doors */
     .singularity-chamber {
       position: absolute;
       inset: 0;
@@ -215,7 +257,6 @@
       to { transform: rotate(0deg); }
     }
 
-    /* Double 3D Door Leaves */
     .vault-doors-layer {
       position: absolute;
       inset: 0;
@@ -233,12 +274,9 @@
       transition: transform 2.2s cubic-bezier(0.22, 0.85, 0.32, 1);
       backface-visibility: visible;
       overflow: hidden;
-      /* Realistic deep oak plank base + vertical plank groove seams */
       background-color: #341e11;
       background-image:
-        /* Warm overhead ambient & lower floor shadow */
         linear-gradient(180deg, rgba(255, 226, 173, 0.14) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0.45) 100%),
-        /* Vertical individual oak planks */
         repeating-linear-gradient(
           90deg,
           rgba(16, 8, 4, 0.88) 0px,
@@ -263,15 +301,9 @@
       box-shadow: inset 12px 0 22px rgba(0, 0, 0, 0.72), inset -8px 0 18px rgba(0, 0, 0, 0.65);
     }
 
-    /* Open state swings both heavy oak doors outward in true 3D */
-    .vault-unlocked .vault-door-left {
-      transform: rotateY(-114deg);
-    }
-    .vault-unlocked .vault-door-right {
-      transform: rotateY(114deg);
-    }
+    .vault-unlocked .vault-door-left { transform: rotateY(-114deg); }
+    .vault-unlocked .vault-door-right { transform: rotateY(114deg); }
 
-    /* Forged black-iron horizontal cross straps */
     .iron-strap {
       position: absolute;
       left: 0;
@@ -288,7 +320,6 @@
       z-index: 4;
     }
 
-    /* 3D Forged Dome Rivets */
     .iron-rivet {
       width: 10px;
       height: 10px;
@@ -297,7 +328,6 @@
       box-shadow: 0 2px 4px rgba(0, 0, 0, 0.95), inset 0 1px 1px rgba(255, 255, 255, 0.35);
     }
 
-    /* Brass side hinges */
     .brass-hinge {
       position: absolute;
       width: 14px;
@@ -309,7 +339,6 @@
       z-index: 6;
     }
 
-    /* Forged Iron Ring Handles */
     .door-ring-mount {
       position: absolute;
       top: 56%;
@@ -334,7 +363,6 @@
         inset 0 -3px 5px rgba(0, 0, 0, 0.9);
     }
 
-    /* Central Mechanical Brass & Iron Padlock Seal */
     .central-lock-assembly {
       position: absolute;
       top: 50%;
@@ -377,7 +405,6 @@
       to { transform: rotate(360deg); }
     }
 
-    /* Error Shake Animation for Invalid/Expired Code */
     .vault-error-shake {
       animation: doorRattle 0.6s cubic-bezier(.36,.07,.19,.97) both;
     }
@@ -392,9 +419,7 @@
       border-color: #ef4444;
       box-shadow: 0 0 40px rgba(239, 68, 68, 0.9), inset 0 0 20px rgba(239, 68, 68, 0.5);
     }
-    .vault-error-state .lock-rune-ring {
-      border-color: #f87171;
-    }
+    .vault-error-state .lock-rune-ring { border-color: #f87171; }
 
     .vault-unlocked .central-lock-assembly {
       transform: translate(-50%, -50%) scale(1.22) rotate(45deg);
@@ -402,7 +427,6 @@
       filter: drop-shadow(0 0 35px #fbbf24);
     }
 
-    /* Golden Particle Spark Burst on Padlock Unlock */
     .lock-spark {
       position: absolute;
       top: 50%;
@@ -418,22 +442,14 @@
     }
 
     @keyframes lockSparkFly {
-      0% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1.2);
-      }
-      100% {
-        opacity: 0;
-        transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(0.2);
-      }
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(0.2); }
     }
 
     /* =========================================================================
        3D GIFT WINDOW STAGE & FLOATING PARALLAX LAYERS
        ========================================================================= */
-    .window-3d-perspective {
-      perspective: 1200px;
-    }
+    .window-3d-perspective { perspective: 1200px; }
 
     .gift-window-box {
       position: relative;
@@ -451,9 +467,7 @@
     }
 
     @media (max-width: 640px) {
-      .gift-window-box {
-        aspect-ratio: 4 / 3.4;
-      }
+      .gift-window-box { aspect-ratio: 4 / 3.4; }
     }
 
     .gift-window-backdrop {
@@ -464,7 +478,6 @@
       transform: translateZ(0px);
     }
 
-    /* Dynamic glass sheen glare */
     .gift-window-glare {
       position: absolute;
       inset: 0;
@@ -475,7 +488,6 @@
       z-index: 30;
     }
 
-    /* Inner depth window rim */
     .gift-window-rim {
       position: absolute;
       inset: 10px;
@@ -486,7 +498,6 @@
       z-index: 5;
     }
 
-    /* Draggable & 3D Floating Elements */
     .stage-item {
       position: absolute;
       transform-origin: center center;
@@ -494,19 +505,21 @@
       transition: box-shadow 0.2s ease;
     }
 
-    .stage-item.editor-selectable {
-      cursor: grab;
-    }
-    .stage-item.editor-selectable:active {
-      cursor: grabbing;
-    }
+    .stage-item.editor-selectable { cursor: grab; }
+    .stage-item.editor-selectable:active { cursor: grabbing; }
     .stage-item.is-selected {
       outline: 2px dashed #22d3ee;
       outline-offset: 6px;
       border-radius: 12px;
     }
 
-    /* Equalizer Bars Animation */
+    .stage-text-pill {
+      background: rgba(2, 6, 18, 0.38);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
     .eq-bar {
       width: 3px;
       background: #22d3ee;
@@ -516,33 +529,24 @@
     .eq-bar:nth-child(2) { animation-delay: 0.2s; background: #fbbf24; }
     .eq-bar:nth-child(3) { animation-delay: 0.45s; background: #38bdf8; }
     .eq-bar:nth-child(4) { animation-delay: 0.15s; background: #fbbf24; }
-    .eq-paused .eq-bar {
-      animation-play-state: paused;
-      height: 5px !important;
-    }
+    .eq-paused .eq-bar { animation-play-state: paused; height: 5px !important; }
 
     @keyframes eqBounce {
       0% { height: 5px; }
       100% { height: 18px; }
     }
 
-    /* Subtle Pulse Ring for Portal Entry Button */
     @keyframes portalPulse {
       0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.65), 0 0 30px rgba(34, 211, 238, 0.5); }
       50% { box-shadow: 0 0 0 14px rgba(251, 191, 36, 0), 0 0 48px rgba(251, 191, 36, 0.85); }
     }
-    .portal-btn-pulse {
-      animation: portalPulse 2.2s infinite;
-    }
+    .portal-btn-pulse { animation: portalPulse 2.2s infinite; }
 
-    /* Smooth View Transitions */
     .view-section {
       display: none;
       animation: fadeSlideIn 0.45s ease forwards;
     }
-    .view-section.active {
-      display: block;
-    }
+    .view-section.active { display: block; }
     @keyframes fadeSlideIn {
       from { opacity: 0; transform: translateY(14px); }
       to { opacity: 1; transform: translateY(0); }
@@ -551,7 +555,7 @@
 </head>
 <body class="selection:bg-amber-400/30 selection:text-amber-100">
 
-  <!-- Hidden SVG Filter Definition for Realistic Oak Wood Grain -->
+  <!-- SVG Filter Definition for Realistic Oak Wood Grain -->
   <svg width="0" height="0" class="absolute pointer-events-none" aria-hidden="true">
     <defs>
       <filter id="oak-grain-filter" x="0%" y="0%" width="100%" height="100%">
@@ -566,43 +570,18 @@
   </svg>
 
   <!-- NASA JWST Carina Nebula & Diffraction-Spike Starfield Canvas -->
-  <canvas id="nebula-canvas"></canvas>
+  <canvas id="nebula-canvas" aria-hidden="true"></canvas>
 
   <!-- Celebratory Confetti Overlay Canvas -->
-  <canvas id="confetti-canvas"></canvas>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
-  <!-- Custom Toast Notification Banner (No alert() / confirm()) -->
-  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:max-w-md z-[100] flex flex-col gap-2 pointer-events-none"></div>
+  <!-- Toast Notification Banner -->
+  <div id="toast-container" aria-live="polite" class="fixed top-4 right-4 left-4 sm:left-auto sm:max-w-md z-[100] flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Photo Lightbox Modal for Receiver -->
-  <div id="photo-lightbox" class="fixed inset-0 z-[95] hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
-    <button id="close-lightbox-btn" class="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xl flex items-center justify-center transition">✕</button>
+  <div id="photo-lightbox" role="dialog" aria-modal="true" aria-label="Zoomed Gift Photo" class="fixed inset-0 z-[95] hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+    <button id="close-lightbox-btn" aria-label="Close photo preview" class="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xl flex items-center justify-center transition">✕</button>
     <img id="lightbox-img" src="" alt="Gift Photo" class="max-w-full max-h-[85dvh] rounded-2xl shadow-2xl border border-amber-400/30 object-contain" />
-  </div>
-
-  <!-- Optional Advanced Cloud Settings Modal (Pre-filled with Live Firebase URL) -->
-  <div id="cloud-settings-modal" class="fixed inset-0 z-[96] hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
-    <div class="glass-cyan rounded-3xl max-w-md w-full p-6 space-y-4 relative">
-      <div class="flex items-center justify-between">
-        <h3 class="font-display text-lg font-bold text-white">Cloud Backend Settings</h3>
-        <button id="btn-close-cloud-modal" type="button" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center transition">✕</button>
-      </div>
-      <p class="text-xs text-slate-300 leading-relaxed">
-        Connected directly to your Firebase Realtime Database REST API. Vaults persist globally for 7 days and allow up to 3 opens.
-      </p>
-      <div>
-        <label for="input-cloud-db-url" class="block text-[11px] font-mono uppercase tracking-wider text-cyan-300 mb-1.5">Firebase Realtime Database URL</label>
-        <input id="input-cloud-db-url" type="url" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-cyan-400/40 font-mono text-xs text-amber-200 focus:outline-none focus:border-amber-400" />
-      </div>
-      <div class="flex items-center justify-end gap-2 pt-1">
-        <button id="btn-reset-cloud-url" type="button" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-slate-300 transition">
-          Reset Default
-        </button>
-        <button id="btn-save-cloud-url" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-cyan-400 text-slate-950 font-bold text-xs transition">
-          Save &amp; Verify
-        </button>
-      </div>
-    </div>
   </div>
 
   <!-- =========================================================================
@@ -611,11 +590,10 @@
   <div class="relative z-10 min-h-[100dvh] flex flex-col">
 
     <!-- Top Navigation Bar -->
-    <header class="w-full px-4 sm:px-8 py-4 flex items-center justify-between gap-3 border-b border-white/10 bg-[#02040a]/60 backdrop-blur-md sticky top-0 z-50">
+    <header class="w-full px-4 sm:px-8 py-4 flex items-center justify-between gap-3 border-b border-white/10 bg-[#02040a]/65 backdrop-blur-md sticky top-0 z-50">
       <button id="brand-home-btn" class="flex items-center gap-3 text-left group focus:outline-none">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-amber-600 to-cyan-500 p-[1.5px] shadow-lg shadow-amber-500/20 group-hover:scale-105 transition">
           <div class="w-full h-full rounded-[10px] bg-[#040814] flex items-center justify-center">
-            <!-- Custom SVG Starburst Vault Icon -->
             <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z" fill="rgba(251,191,36,0.22)" />
               <circle cx="12" cy="12" r="2.5" fill="#22d3ee" stroke="none" />
@@ -629,11 +607,10 @@
       </button>
 
       <div class="flex items-center gap-2 sm:gap-3">
-        <!-- Pre-Configured Cloud Database Status Indicator (Click for Optional Settings) -->
-        <button id="cloud-status-pill" type="button" title="Cloud Backend Connected — Click for Advanced Settings" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-950/75 hover:bg-emerald-900/80 border border-emerald-400/40 text-xs font-mono text-emerald-200 transition cursor-pointer">
-          <span id="cloud-dot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
-          <span id="cloud-status-text">Cloud Connected</span>
-        </button>
+        <span class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-400/30 text-[11px] font-mono text-emerald-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+          <span>Global Cloud Ready</span>
+        </span>
 
         <button id="nav-home-btn" class="hidden px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs sm:text-sm font-medium text-slate-200 transition min-h-[40px]">
           ← Portal Home
@@ -647,16 +624,16 @@
       <!-- =====================================================================
            VIEW 1: HOME / DUAL-BRANCH PORTAL
            ===================================================================== -->
-      <section id="view-home" class="view-section active">
+      <section id="view-home" class="view-section active" aria-hidden="false">
         <div class="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
           <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-400/30 text-amber-300 text-xs font-mono tracking-widest uppercase mb-5">
-            <span>✦</span> JWST Deep-Space Vault • 7-Day Cloud Storage • Max 3 Opens
+            <span>✦</span> JWST Deep-Space Vault • Custom Expiry &amp; Access Controls
           </div>
           <h2 class="font-display text-3xl sm:text-5xl md:text-6xl font-bold tracking-wide leading-tight mb-4">
             Seal a <span class="gold-gradient-text">3D Virtual Gift</span><br class="hidden sm:inline" /> Across the Cosmos
           </h2>
           <p class="text-slate-300 text-sm sm:text-base md:text-lg leading-relaxed max-w-2xl mx-auto">
-            Craft an interactive 3D window filled with glowing messages, framed memories, stickers, and background music. Lock it in our cloud vault with a 12-digit code that anyone can unlock worldwide for 7 days.
+            Craft an interactive 3D window filled with glowing messages, framed memories, cosmic stickers, and background music. Lock it in our cloud vault with a 12-character key and customize how long it lasts or how many times it can be opened.
           </p>
         </div>
 
@@ -677,7 +654,7 @@
               <span class="font-mono text-xs tracking-widest uppercase text-amber-400">Sender Studio</span>
               <h3 class="font-display text-2xl sm:text-3xl font-bold text-white mt-1 mb-3">Forge a Gift</h3>
               <p class="text-slate-300 text-sm leading-relaxed mb-6">
-                Design a Canva-style 3D gift window with text, uploaded photos, cosmic stickers, and a background soundtrack or voice note. Generate your 12-digit vault key.
+                Design an interactive 3D gift window with glowing text, uploaded photos, cosmic stickers, and a soundtrack or voice note. Set custom open limits and expiry timers.
               </p>
               <div class="inline-flex items-center gap-2 text-amber-300 font-semibold text-sm group-hover:gap-3 transition-all">
                 <span>Launch 3D Gift Studio</span>
@@ -700,7 +677,7 @@
               <span class="font-mono text-xs tracking-widest uppercase text-cyan-400">Receiver Gateway</span>
               <h3 class="font-display text-2xl sm:text-3xl font-bold text-white mt-1 mb-3">Unlock a Vault</h3>
               <p class="text-slate-300 text-sm leading-relaxed mb-6">
-                Approach the weathered oak & iron cosmic doors, enter your 12-digit code, swing open the portal, and experience the 3D virtual gift with music.
+                Approach the weathered oak &amp; iron cosmic doors, enter your 12-character key, swing open the portal, and experience the 3D virtual gift with music.
               </p>
               <div class="inline-flex items-center gap-2 text-cyan-300 font-semibold text-sm group-hover:gap-3 transition-all">
                 <span>Approach Vault Doors</span>
@@ -714,26 +691,26 @@
         <!-- Feature Badges -->
         <div class="mt-10 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400">
           <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10">☁️ Worldwide Cloud Sync</span>
-          <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10">📱 Android & Desktop Touch Ready</span>
-          <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10">⏳ Auto-Expires After 7 Days</span>
-          <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10">🔐 Strictly Max 3 Opens</span>
+          <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10">📱 iOS, Android &amp; Desktop Ready</span>
+          <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10">⏳ Custom Expiry or Permanent</span>
+          <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10">🔐 Custom or Unlimited Opens</span>
         </div>
       </section>
 
       <!-- =====================================================================
            VIEW 2: GIFT CREATOR STUDIO (BRANCH 1 — SEND)
            ===================================================================== -->
-      <section id="view-send" class="view-section">
+      <section id="view-send" class="view-section" aria-hidden="true">
         <!-- Step Indicator Bar -->
         <div class="max-w-3xl mx-auto mb-6">
           <div class="flex items-center justify-between gap-2 bg-slate-950/70 border border-white/10 rounded-2xl p-2 backdrop-blur-md">
             <button data-step-nav="1" class="step-pill flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition bg-amber-500/20 text-amber-300 border border-amber-400/40">
               <span class="w-5 h-5 rounded-full bg-amber-400 text-slate-950 text-xs font-bold flex items-center justify-center">1</span>
-              <span>Occasion</span>
+              <span>Occasion &amp; Rules</span>
             </button>
             <button data-step-nav="2" class="step-pill flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition text-slate-400 hover:text-slate-200 border border-transparent">
               <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-300 text-xs font-bold flex items-center justify-center">2</span>
-              <span>3D Window & Audio</span>
+              <span>3D Window &amp; Audio</span>
             </button>
             <button data-step-nav="3" class="step-pill flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition text-slate-400 border border-transparent cursor-default">
               <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-300 text-xs font-bold flex items-center justify-center">3</span>
@@ -742,10 +719,17 @@
           </div>
         </div>
 
-        <!-- STEP 1: OCCASION & DETAILS -->
+        <!-- STEP 1: OCCASION, DETAILS & VAULT ACCESS RULES -->
         <div id="send-step-1" class="max-w-3xl mx-auto glass-panel rounded-3xl p-5 sm:p-8">
-          <h2 class="font-display text-2xl sm:text-3xl font-bold gold-gradient-text mb-1">Step 1: Occasion & Details</h2>
-          <p class="text-slate-400 text-sm mb-6">Personalize the vault plaque before designing your 3D window.</p>
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-6">
+            <div>
+              <h2 class="font-display text-2xl sm:text-3xl font-bold gold-gradient-text mb-1">Step 1: Occasion &amp; Vault Rules</h2>
+              <p class="text-slate-400 text-sm">Personalize your gift plaque and configure how many times or how long the vault can be opened.</p>
+            </div>
+            <button id="btn-reset-draft" type="button" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-slate-300 transition">
+              ↺ Reset Draft
+            </button>
+          </div>
 
           <!-- Occasion Cards -->
           <label class="block text-xs font-mono uppercase tracking-wider text-amber-300 mb-3">Choose Occasion</label>
@@ -772,7 +756,7 @@
             </button>
           </div>
 
-          <!-- Custom Occasion Input (Hidden unless Custom selected) -->
+          <!-- Custom Occasion Input -->
           <div id="custom-occasion-wrap" class="hidden mb-5">
             <label for="input-custom-occasion" class="block text-xs font-mono uppercase tracking-wider text-cyan-300 mb-2">Custom Occasion Title</label>
             <input id="input-custom-occasion" type="text" maxlength="40" placeholder="e.g., Happy Graduation, Bon Voyage, Best Friends..." class="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-cyan-400/40 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-300" />
@@ -790,17 +774,70 @@
             </div>
           </div>
 
-          <div class="mb-7">
+          <div class="mb-6">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <label for="input-event-date" class="text-xs font-mono uppercase tracking-wider text-slate-300">Celebration Date</label>
-              <span id="date-countdown-badge" class="px-3 py-0.5 rounded-full text-xs font-mono bg-cyan-500/15 border border-cyan-400/35 text-cyan-300">Happening Today!</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-quick-date="0" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-white/5 hover:bg-white/15 border border-white/15 text-slate-300 transition">Today</button>
+                <button type="button" data-quick-date="1" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-white/5 hover:bg-white/15 border border-white/15 text-slate-300 transition">Tomorrow</button>
+                <span id="date-countdown-badge" class="px-3 py-0.5 rounded-full text-xs font-mono bg-cyan-500/15 border border-cyan-400/35 text-cyan-300">Happening Today!</span>
+              </div>
             </div>
             <input id="input-event-date" type="date" class="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-white/15 text-white focus:outline-none focus:border-amber-400 [color-scheme:dark]" />
           </div>
 
+          <!-- CUSTOMIZABLE VAULT SECURITY & EXPIRY CONTROLS -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-slate-950/75 border border-cyan-400/25 space-y-5 mb-7">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-mono uppercase tracking-wider text-cyan-300 font-bold">🔐 Vault Access &amp; Expiry Settings</span>
+              <span id="vault-rules-summary" class="text-[11px] font-mono px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200">
+                Max 3 Opens • Expires in 7 Days
+              </span>
+            </div>
+
+            <!-- Control 1: Number of Opens / Vault Uses -->
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-2">Maximum Times Vault Can Be Opened</label>
+              <div id="opens-preset-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                <button type="button" data-opens="1" class="opens-btn py-2 px-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-200 transition">1 Open</button>
+                <button type="button" data-opens="3" class="opens-btn py-2 px-2.5 rounded-xl border border-amber-400/70 bg-amber-500/20 text-xs font-mono text-amber-200 font-semibold transition">3 Opens</button>
+                <button type="button" data-opens="5" class="opens-btn py-2 px-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-200 transition">5 Opens</button>
+                <button type="button" data-opens="10" class="opens-btn py-2 px-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-200 transition">10 Opens</button>
+                <button type="button" data-opens="UNLIMITED" class="opens-btn py-2 px-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-cyan-200 transition">∞ Unlimited</button>
+                <button type="button" data-opens="CUSTOM" class="opens-btn py-2 px-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-200 transition">Custom</button>
+              </div>
+              <div id="custom-opens-wrap" class="hidden mt-2.5 flex items-center gap-3">
+                <input id="input-custom-opens" type="number" min="1" max="999" value="2" class="w-32 px-3.5 py-2 rounded-xl bg-slate-900 border border-cyan-400/40 font-mono text-sm text-white focus:outline-none focus:border-amber-400" />
+                <span class="text-xs text-slate-400">allowed opens (1 – 999)</span>
+              </div>
+            </div>
+
+            <!-- Control 2: Custom Expiry Timer -->
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-2">Vault Expiry Timer</label>
+              <div id="expiry-preset-grid" class="grid grid-cols-3 sm:grid-cols-7 gap-2">
+                <button type="button" data-expiry-hours="24" class="expiry-btn py-2 px-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-200 transition">24 Hours</button>
+                <button type="button" data-expiry-hours="72" class="expiry-btn py-2 px-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-200 transition">3 Days</button>
+                <button type="button" data-expiry-hours="168" class="expiry-btn py-2 px-2 rounded-xl border border-amber-400/70 bg-amber-500/20 text-xs font-mono text-amber-200 font-semibold transition">7 Days</button>
+                <button type="button" data-expiry-hours="336" class="expiry-btn py-2 px-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-200 transition">14 Days</button>
+                <button type="button" data-expiry-hours="720" class="expiry-btn py-2 px-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-200 transition">30 Days</button>
+                <button type="button" data-expiry-hours="NEVER" class="expiry-btn py-2 px-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-cyan-200 transition">∞ Never</button>
+                <button type="button" data-expiry-hours="CUSTOM" class="expiry-btn col-span-3 sm:col-span-1 py-2 px-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-200 transition">Custom</button>
+              </div>
+              <div id="custom-expiry-wrap" class="hidden mt-2.5 flex flex-wrap items-center gap-2.5">
+                <input id="input-custom-expiry-val" type="number" min="1" max="365" value="5" class="w-28 px-3.5 py-2 rounded-xl bg-slate-900 border border-cyan-400/40 font-mono text-sm text-white focus:outline-none focus:border-amber-400" />
+                <select id="select-custom-expiry-unit" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-cyan-400/40 font-mono text-xs text-white focus:outline-none focus:border-amber-400">
+                  <option value="hours">Hours</option>
+                  <option value="days" selected>Days</option>
+                </select>
+                <span class="text-xs text-slate-400">after sealing</span>
+              </div>
+            </div>
+          </div>
+
           <div class="flex justify-end">
             <button id="btn-to-step-2" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-sm tracking-wide shadow-lg shadow-amber-500/25 transition min-h-[48px]">
-              Next: Design 3D Window & Audio →
+              Next: Design 3D Window &amp; Audio →
             </button>
           </div>
         </div>
@@ -812,7 +849,6 @@
             <!-- Left / Main Column: Interactive 3D Window Canvas -->
             <div class="lg:col-span-8 space-y-4">
               <div class="glass-panel rounded-3xl p-4 sm:p-6">
-                <!-- Editor Top Bar -->
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                   <div>
                     <h3 class="font-display text-lg sm:text-xl font-bold text-white">3D Gift Window Canvas</h3>
@@ -840,15 +876,12 @@
                 <div class="mt-5 pt-4 border-t border-white/10">
                   <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                     <span class="text-xs font-mono uppercase tracking-wider text-slate-300">Window Interior Theme</span>
-                    <!-- Cloud Payload Meter -->
                     <div class="flex items-center gap-2 text-[11px] font-mono">
                       <span class="text-slate-400">Cloud Size:</span>
-                      <span id="payload-size-text" class="text-emerald-400 font-semibold">2 KB / 820 KB</span>
+                      <span id="payload-size-text" class="text-emerald-400 font-semibold">2 KB / 800 KB</span>
                     </div>
                   </div>
-                  <div id="theme-picker" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    <!-- Populated via JS -->
-                  </div>
+                  <div id="theme-picker" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
                 </div>
               </div>
 
@@ -933,43 +966,38 @@
                   </label>
                 </div>
 
-                <!-- Cosmic & Celebration Stickers -->
                 <div>
                   <span class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2">Tap to Drop Sticker</span>
-                  <div id="sticker-palette" class="grid grid-cols-6 gap-1.5">
-                    <!-- Populated via JS -->
-                  </div>
+                  <div id="sticker-palette" class="grid grid-cols-6 gap-1.5"></div>
                 </div>
               </div>
 
               <!-- Background Audio Attachment Panel -->
               <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                   <h4 class="font-display text-sm font-bold uppercase tracking-wider text-cyan-300">Background Audio</h4>
-                  <span id="audio-selected-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/35">Interstellar Piano</span>
+                  <span id="audio-selected-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/35 truncate max-w-[160px]">Starlight Music Box</span>
                 </div>
 
                 <!-- Audio Mode Tabs -->
                 <div class="grid grid-cols-3 gap-1 bg-slate-950/80 p-1 rounded-xl border border-white/10 text-xs">
                   <button type="button" data-audio-tab="preset" class="audio-tab-btn py-2 rounded-lg bg-cyan-500/25 text-cyan-200 font-semibold transition">Soundtrack</button>
-                  <button type="button" data-audio-tab="upload" class="audio-tab-btn py-2 rounded-lg text-slate-400 hover:text-white transition">Upload MP3</button>
+                  <button type="button" data-audio-tab="upload" class="audio-tab-btn py-2 rounded-lg text-slate-400 hover:text-white transition">Upload Audio</button>
                   <button type="button" data-audio-tab="record" class="audio-tab-btn py-2 rounded-lg text-slate-400 hover:text-white transition">Voice Note</button>
                 </div>
 
                 <!-- Tab A: Built-in Web Audio Soundtracks -->
-                <div id="audio-panel-preset" class="space-y-2">
-                  <!-- Populated via JS -->
-                </div>
+                <div id="audio-panel-preset" class="space-y-2"></div>
 
                 <!-- Tab B: Upload Custom Audio -->
                 <div id="audio-panel-upload" class="hidden space-y-3">
                   <p class="text-xs text-slate-400 leading-relaxed">
-                    Attach a short MP3, M4A, OGG, or WAV clip (max <strong class="text-amber-300">450 KB</strong> for instant free cloud vault storage).
+                    Attach a short MP3, M4A, OGG, or WAV clip (max <strong class="text-amber-300">450 KB</strong> for cloud vault storage).
                   </p>
                   <label class="cursor-pointer flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-dashed border-cyan-400/35 hover:border-cyan-400 bg-slate-950/60 transition text-center">
                     <span class="text-2xl mb-1">🎵</span>
                     <span class="text-xs font-semibold text-cyan-200">Choose Audio File</span>
-                    <span class="text-[11px] text-slate-400 mt-0.5">Android & Desktop supported</span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">iOS, Android &amp; Desktop supported</span>
                     <input id="input-audio-upload" type="file" accept="audio/*" class="hidden" />
                   </label>
                   <div id="uploaded-audio-preview" class="hidden p-3 rounded-xl bg-slate-900/90 border border-emerald-400/30 space-y-2">
@@ -977,14 +1005,14 @@
                       <span id="uploaded-audio-name" class="text-emerald-300 font-medium truncate pr-2">track.mp3</span>
                       <span id="uploaded-audio-size" class="font-mono text-slate-400 shrink-0">0 KB</span>
                     </div>
-                    <audio id="editor-custom-audio-el" controls class="w-full h-9"></audio>
+                    <audio id="editor-custom-audio-el" controls playsinline class="w-full h-9"></audio>
                   </div>
                 </div>
 
                 <!-- Tab C: Voice Note Recorder -->
                 <div id="audio-panel-record" class="hidden space-y-3">
                   <p class="text-xs text-slate-400 leading-relaxed">
-                    Record a personal voice greeting up to <strong class="text-amber-300">25 seconds</strong>. Compressed automatically for global playback.
+                    Record a personal voice greeting up to <strong class="text-amber-300">25 seconds</strong>. Works on iPhone, Android, and Desktop browsers.
                   </p>
                   <div class="flex items-center gap-2">
                     <button id="btn-record-toggle" type="button" class="flex-1 py-3 px-4 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 font-semibold text-xs flex items-center justify-center gap-2 transition min-h-[44px]">
@@ -998,7 +1026,7 @@
                       <span class="text-emerald-300 font-medium">🎙 Voice Greeting Ready</span>
                       <span id="recorded-audio-size" class="font-mono text-slate-400">0 KB</span>
                     </div>
-                    <audio id="editor-voice-audio-el" controls class="w-full h-9"></audio>
+                    <audio id="editor-voice-audio-el" controls playsinline class="w-full h-9"></audio>
                   </div>
                 </div>
               </div>
@@ -1028,18 +1056,18 @@
               <span class="font-mono text-xs tracking-widest uppercase text-emerald-400">Cloud Sync Complete</span>
               <h2 class="font-display text-2xl sm:text-4xl font-bold text-white mt-1 mb-2">Your Vault is Sealed!</h2>
               <p class="text-slate-300 text-sm max-w-md mx-auto mb-6">
-                Share this 12-digit code or direct link with <strong id="sealed-recipient-name" class="text-amber-300">your recipient</strong>. They can unlock it from any phone or computer worldwide.
+                Share this 12-character key or direct link with <strong id="sealed-recipient-name" class="text-amber-300">your recipient</strong>. They can unlock it from any phone or computer worldwide.
               </p>
 
-              <!-- Glowing 12-Digit Code Display -->
+              <!-- Glowing 12-Character Code Display -->
               <div class="p-5 sm:p-6 rounded-2xl bg-slate-950/90 border-2 border-amber-400/50 shadow-[0_0_40px_rgba(251,191,36,0.2)] mb-5">
-                <div class="text-[11px] font-mono uppercase tracking-widest text-slate-400 mb-2">12-Digit Vault Access Key</div>
+                <div class="text-[11px] font-mono uppercase tracking-widest text-slate-400 mb-2">12-Character Vault Access Key</div>
                 <div id="sealed-code-display" class="font-mono text-2xl sm:text-4xl font-bold tracking-[0.14em] text-amber-300 select-all">
                   XXXX-XXXX-XXXX
                 </div>
                 <div class="mt-3 flex flex-wrap items-center justify-center gap-3 text-xs font-mono text-cyan-300">
-                  <span class="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30">⏳ Valid for 7 Days</span>
-                  <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30">🔓 Max 3 Opens</span>
+                  <span id="sealed-expiry-badge" class="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30">⏳ Valid for 7 Days</span>
+                  <span id="sealed-opens-badge" class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30">🔓 Max 3 Opens</span>
                 </div>
                 <div id="sealed-expiry-date" class="mt-2.5 text-[11px] text-slate-400 font-mono"></div>
               </div>
@@ -1047,7 +1075,7 @@
               <!-- Share Action Buttons -->
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                 <button id="btn-copy-code" class="py-3.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition min-h-[48px] flex items-center justify-center gap-2">
-                  <span>📋</span> Copy 12-Digit Code
+                  <span>📋</span> Copy Vault Key
                 </button>
                 <button id="btn-copy-link" class="py-3.5 px-4 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 font-bold text-sm transition min-h-[48px] flex items-center justify-center gap-2">
                   <span>🔗</span> Copy Direct Link
@@ -1056,7 +1084,7 @@
                   <span>💬</span> Share on WhatsApp
                 </button>
                 <button id="btn-share-native" class="py-3.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-sm transition min-h-[48px] flex items-center justify-center gap-2">
-                  <span>📤</span> Device / Android Share
+                  <span>📤</span> Share via Device
                 </button>
               </div>
 
@@ -1076,15 +1104,15 @@
       <!-- =====================================================================
            VIEW 3: RECEIVE VAULT — REALISTIC 3D WOODEN & IRON DOORS (BRANCH 2)
            ===================================================================== -->
-      <section id="view-receive" class="view-section">
+      <section id="view-receive" class="view-section" aria-hidden="true">
         <div class="max-w-xl mx-auto">
           <div class="text-center mb-5">
             <span class="font-mono text-xs uppercase tracking-widest text-cyan-400">Celestial Vault Gateway</span>
             <h2 class="font-display text-2xl sm:text-4xl font-bold gold-gradient-text mt-1">Unlock Your Virtual Gift</h2>
-            <p class="text-slate-400 text-xs sm:text-sm mt-1">Enter your 12-digit key to swing open the cosmic oak vault doors.</p>
+            <p class="text-slate-400 text-xs sm:text-sm mt-1">Enter your 12-character key to swing open the cosmic oak vault doors.</p>
           </div>
 
-          <!-- Ultra-Realistic 3D Wooden & Iron Vault Archway -->
+          <!-- 3D Wooden & Iron Vault Archway -->
           <div id="vault-archway-container" class="vault-archway">
             <div id="vault-door-frame" class="vault-door-frame">
 
@@ -1094,7 +1122,7 @@
                 <div class="accretion-disk-inner"></div>
                 <div class="event-horizon"></div>
 
-                <!-- Portal Entry CTA (Solves Chrome & Android Audio Autoplay Policy!) -->
+                <!-- Portal Entry CTA -->
                 <div id="portal-entry-overlay" class="relative z-20 text-center px-5 opacity-0 scale-90 transition-all duration-700 pointer-events-none">
                   <div id="portal-open-badge" class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-300/50 text-amber-200 font-mono text-[11px] mb-3 backdrop-blur-md">
                     OPEN 1 OF 3 • VERIFIED
@@ -1108,45 +1136,35 @@
 
               <!-- Double 3D Oak & Forged Iron Doors -->
               <div class="vault-doors-layer">
-                <!-- Left Door Leaf -->
                 <div class="vault-door vault-door-left">
-                  <!-- SVG Wood Grain Overlay -->
                   <svg class="absolute inset-0 w-full h-full opacity-75 pointer-events-none" preserveAspectRatio="none">
                     <rect width="100%" height="100%" filter="url(#oak-grain-filter)" />
                   </svg>
-                  <!-- Brass Hinges -->
                   <div class="brass-hinge left-0 top-[22%]"></div>
                   <div class="brass-hinge left-0 top-[74%]"></div>
-                  <!-- Forged Iron Straps -->
                   <div class="iron-strap top-[24%]">
                     <span class="iron-rivet"></span><span class="iron-rivet"></span><span class="iron-rivet"></span><span class="iron-rivet"></span>
                   </div>
                   <div class="iron-strap top-[76%]">
                     <span class="iron-rivet"></span><span class="iron-rivet"></span><span class="iron-rivet"></span><span class="iron-rivet"></span>
                   </div>
-                  <!-- Iron Ring Handle -->
                   <div class="door-ring-mount right-6 sm:right-8">
                     <div class="door-ring-loop"></div>
                   </div>
                 </div>
 
-                <!-- Right Door Leaf -->
                 <div class="vault-door vault-door-right">
-                  <!-- SVG Wood Grain Overlay -->
                   <svg class="absolute inset-0 w-full h-full opacity-75 pointer-events-none" preserveAspectRatio="none">
                     <rect width="100%" height="100%" filter="url(#oak-grain-filter)" />
                   </svg>
-                  <!-- Brass Hinges -->
                   <div class="brass-hinge right-0 top-[22%]"></div>
                   <div class="brass-hinge right-0 top-[74%]"></div>
-                  <!-- Forged Iron Straps -->
                   <div class="iron-strap top-[24%]">
                     <span class="iron-rivet"></span><span class="iron-rivet"></span><span class="iron-rivet"></span><span class="iron-rivet"></span>
                   </div>
                   <div class="iron-strap top-[76%]">
                     <span class="iron-rivet"></span><span class="iron-rivet"></span><span class="iron-rivet"></span><span class="iron-rivet"></span>
                   </div>
-                  <!-- Iron Ring Handle -->
                   <div class="door-ring-mount left-6 sm:left-8">
                     <div class="door-ring-loop"></div>
                   </div>
@@ -1157,7 +1175,6 @@
               <div id="central-lock" class="central-lock-assembly">
                 <div class="lock-outer-ring">
                   <div class="lock-rune-ring"></div>
-                  <!-- Mechanical Keyhole Core -->
                   <div class="relative z-10 flex flex-col items-center justify-center">
                     <svg class="w-11 h-11 text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                       <rect x="5" y="11" width="14" height="10" rx="2" fill="rgba(15,23,42,0.85)" />
@@ -1172,10 +1189,10 @@
             </div>
           </div>
 
-          <!-- Floating Glassmorphic 12-Digit Cyber Keypad (Positioned cleanly below/overlapping bottom bezel) -->
+          <!-- Floating Glassmorphic 12-Character Cyber Keypad -->
           <div id="keypad-card" class="glass-cyan rounded-3xl p-5 sm:p-6 -mt-6 relative z-30 shadow-2xl transition-all duration-500">
             <label for="input-vault-code" class="block text-center text-xs font-mono uppercase tracking-widest text-cyan-300 mb-3">
-              Enter 12-Digit Vault Access Key
+              Enter 12-Character Vault Access Key
             </label>
 
             <div class="flex flex-col sm:flex-row gap-3">
@@ -1196,11 +1213,10 @@
               </button>
             </div>
 
-            <!-- Vault Status / Error Feedback Banner -->
             <div id="vault-feedback" class="hidden mt-4 p-3.5 rounded-xl text-xs font-mono text-center tracking-wide"></div>
 
             <p class="text-[11px] text-slate-400 text-center mt-3">
-              Paste a 12-character code or full vault link • Expires in 7 days • Max 3 opens
+              Paste a 12-character code or full vault link to unlock
             </p>
           </div>
         </div>
@@ -1209,7 +1225,7 @@
       <!-- =====================================================================
            VIEW 4: 3D INTERACTIVE GIFT WINDOW REVEAL
            ===================================================================== -->
-      <section id="view-reveal" class="view-section">
+      <section id="view-reveal" class="view-section" aria-hidden="true">
         <div class="max-w-4xl mx-auto space-y-5">
 
           <!-- Occasion Header & Vault Status Pill -->
@@ -1233,7 +1249,7 @@
 
           <!-- Controls Row Above 3D Window -->
           <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-            <span class="text-xs text-slate-400">Move mouse or drag window to tilt in 3D • Tap photos to zoom</span>
+            <span class="text-xs text-slate-400">Tilt device, move mouse, or drag window in 3D • Tap photos to zoom</span>
             <button id="btn-toggle-reveal-3d" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-cyan-200 transition min-h-[38px]">
               🧊 3D Tilt: ON
             </button>
@@ -1257,7 +1273,7 @@
               </button>
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
-                  <span id="reveal-audio-title" class="text-sm font-semibold text-white truncate">Interstellar Piano</span>
+                  <span id="reveal-audio-title" class="text-sm font-semibold text-white truncate">Starlight Music Box</span>
                   <div id="audio-equalizer" class="flex items-end gap-[2px] h-4">
                     <span class="eq-bar"></span>
                     <span class="eq-bar"></span>
@@ -1294,7 +1310,7 @@
     </main>
 
     <!-- Footer -->
-    <footer class="w-full py-4 px-4 text-center text-[11px] text-slate-500 border-t border-white/5 bg-[#02040a]/50">
+    <footer class="w-full py-4 px-4 text-center text-[11px] text-slate-500 border-t border-white/5 bg-[#02040a]/55">
       Cosmic Vault • Cloud-Backed 3D Virtual Gifts • Inspired by NASA JWST Carina Nebula
     </footer>
   </div>
@@ -1303,115 +1319,31 @@
   <audio id="reveal-custom-audio" loop playsinline class="hidden"></audio>
 
   <!-- =========================================================================
-       APPLICATION SCRIPT (FIREBASE REALTIME DB REST API + 3D ENGINE + AUDIO)
+       APPLICATION SCRIPT
        ========================================================================= -->
   <script>
     /* =========================================================================
-       1. PRE-CONFIGURED CLOUD PERSISTENCE (FIREBASE REALTIME DATABASE REST API)
+       1. CLOUD DATABASE CONFIGURATION & LIMITS
        ========================================================================= */
-    const DEFAULT_DB_URL = "https://cosmic-vault-2026-default-rtdb.asia-southeast1.firebasedatabase.app";
-    const DB_STORAGE_KEY = "cosmic_vault_rtdb_url";
-    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-    const MAX_VAULT_OPENS = 3;
-
-    const cloudDot = document.getElementById('cloud-dot');
-    const cloudStatusText = document.getElementById('cloud-status-text');
-    const cloudStatusPill = document.getElementById('cloud-status-pill');
-
-    function getDbUrl() {
-      const saved = localStorage.getItem(DB_STORAGE_KEY);
-      const raw = (saved && saved.trim()) ? saved.trim() : DEFAULT_DB_URL;
-      return raw.replace(/\/+$/, '');
-    }
+    const FIREBASE_DB_URL = "https://cosmic-vault-2026-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const DRAFT_STORAGE_KEY = "cosmic_vault_draft_v2";
+    const MAX_PAYLOAD_KB = 800;
 
     function getVaultEndpoint(cleanCode) {
-      return `${getDbUrl()}/vaults/${cleanCode}.json`;
+      return `${FIREBASE_DB_URL}/vaults/${cleanCode}.json`;
     }
-
-    function setCloudStatus(state, label) {
-      cloudStatusText.textContent = label;
-      if (state === 'online') {
-        cloudStatusPill.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-950/75 hover:bg-emerald-900/80 border border-emerald-400/40 text-xs font-mono text-emerald-200 transition cursor-pointer';
-        cloudDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
-      } else if (state === 'error') {
-        cloudStatusPill.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-950/80 hover:bg-rose-900/80 border border-rose-400/45 text-xs font-mono text-rose-200 transition cursor-pointer';
-        cloudDot.className = 'w-2 h-2 rounded-full bg-rose-500';
-      } else {
-        cloudStatusPill.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-700/80 text-xs font-mono text-slate-300 transition cursor-pointer';
-        cloudDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-      }
-    }
-
-    async function verifyCloudConnection(silent = true) {
-      try {
-        const res = await fetch(`${getDbUrl()}/vaults.json?shallow=true`, { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setCloudStatus('online', 'Cloud Connected');
-        if (!silent) showToast('Connected to Firebase Realtime Database!', 'success');
-        return true;
-      } catch (err) {
-        console.warn('Cloud verification warning:', err);
-        setCloudStatus('error', 'Cloud Unreachable');
-        if (!silent) showToast('Could not reach Firebase URL. Check internet or database rules.', 'error');
-        return false;
-      }
-    }
-
-    // Advanced Cloud Settings Modal Handlers
-    const cloudModal = document.getElementById('cloud-settings-modal');
-    const cloudUrlInput = document.getElementById('input-cloud-db-url');
-
-    cloudStatusPill.addEventListener('click', () => {
-      cloudUrlInput.value = getDbUrl();
-      cloudModal.classList.remove('hidden');
-      cloudModal.classList.add('flex');
-    });
-
-    document.getElementById('btn-close-cloud-modal').addEventListener('click', () => {
-      cloudModal.classList.add('hidden');
-      cloudModal.classList.remove('flex');
-    });
-
-    cloudModal.addEventListener('click', (e) => {
-      if (e.target === cloudModal) {
-        cloudModal.classList.add('hidden');
-        cloudModal.classList.remove('flex');
-      }
-    });
-
-    document.getElementById('btn-reset-cloud-url').addEventListener('click', async () => {
-      localStorage.removeItem(DB_STORAGE_KEY);
-      cloudUrlInput.value = DEFAULT_DB_URL;
-      setCloudStatus('checking', 'Verifying...');
-      await verifyCloudConnection(false);
-    });
-
-    document.getElementById('btn-save-cloud-url').addEventListener('click', async () => {
-      const val = cloudUrlInput.value.trim().replace(/\/+$/, '');
-      if (!val.startsWith('https://')) {
-        showToast('Database URL must start with https://', 'error');
-        return;
-      }
-      localStorage.setItem(DB_STORAGE_KEY, val);
-      setCloudStatus('checking', 'Verifying...');
-      const ok = await verifyCloudConnection(false);
-      if (ok) {
-        cloudModal.classList.add('hidden');
-        cloudModal.classList.remove('flex');
-      }
-    });
 
     /* =========================================================================
-       2. TOAST NOTIFICATION HELPER (NO alert() / confirm())
+       2. TOAST NOTIFICATION & CLIPBOARD HELPERS
        ========================================================================= */
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
       const el = document.createElement('div');
       const palette = {
-        success: 'bg-emerald-950/90 border-emerald-400/50 text-emerald-100',
-        error: 'bg-rose-950/90 border-rose-400/50 text-rose-100',
-        info: 'bg-slate-900/92 border-cyan-400/45 text-slate-100'
-      }[type] || 'bg-slate-900/92 border-amber-400/45 text-slate-100';
+        success: 'bg-emerald-950/92 border-emerald-400/50 text-emerald-100',
+        error: 'bg-rose-950/92 border-rose-400/50 text-rose-100',
+        info: 'bg-slate-900/94 border-cyan-400/45 text-slate-100'
+      }[type] || 'bg-slate-900/94 border-amber-400/45 text-slate-100';
 
       el.className = `pointer-events-auto px-4 py-3 rounded-2xl border backdrop-blur-md shadow-2xl text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 ${palette}`;
       el.innerHTML = `<span>${escapeHtml(message)}</span>`;
@@ -1432,8 +1364,14 @@
         .replace(/"/g, '&quot;');
     }
 
-    // Safe iFrame & Android Clipboard Copy using document.execCommand('copy')
-    function copyTextSafe(text, successMsg) {
+    async function copyTextSafe(text, successMsg) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg, 'success');
+          return;
+        } catch (_) {}
+      }
       try {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -1466,7 +1404,7 @@
     let dustMotes = [];
     let bgParallaxX = 0, bgParallaxY = 0;
     let targetParallaxX = 0, targetParallaxY = 0;
-    let warpFactor = 0; // 0 = calm cosmic drift, 1 = hyper-warp plunge
+    let warpFactor = 0;
 
     function buildNebulaBackdrop(w, h) {
       const off = document.createElement('canvas');
@@ -1474,11 +1412,9 @@
       off.height = h;
       const ctx = off.getContext('2d');
 
-      // Deep obsidian space base
       ctx.fillStyle = '#02040a';
       ctx.fillRect(0, 0, w, h);
 
-      // Upper ionized cyan/teal nebula gas (JWST Carina upper sky)
       const upperCyan = ctx.createRadialGradient(w * 0.28, h * 0.16, 10, w * 0.28, h * 0.16, Math.max(w, h) * 0.72);
       upperCyan.addColorStop(0, 'rgba(34, 211, 238, 0.22)');
       upperCyan.addColorStop(0.35, 'rgba(2, 132, 199, 0.18)');
@@ -1487,7 +1423,6 @@
       ctx.fillStyle = upperCyan;
       ctx.fillRect(0, 0, w, h);
 
-      // Secondary teal/indigo nebula pillar on upper right
       const rightTeal = ctx.createRadialGradient(w * 0.82, h * 0.22, 10, w * 0.82, h * 0.22, Math.max(w, h) * 0.55);
       rightTeal.addColorStop(0, 'rgba(56, 189, 248, 0.17)');
       rightTeal.addColorStop(0.45, 'rgba(30, 58, 138, 0.14)');
@@ -1495,7 +1430,6 @@
       ctx.fillStyle = rightTeal;
       ctx.fillRect(0, 0, w, h);
 
-      // Deep violet & crimson galactic wisp in mid-space
       const violetWisp = ctx.createRadialGradient(w * 0.55, h * 0.52, 10, w * 0.55, h * 0.52, Math.max(w, h) * 0.5);
       violetWisp.addColorStop(0, 'rgba(131, 24, 67, 0.16)');
       violetWisp.addColorStop(0.5, 'rgba(76, 29, 149, 0.12)');
@@ -1503,7 +1437,6 @@
       ctx.fillStyle = violetWisp;
       ctx.fillRect(0, 0, w, h);
 
-      // JWST "Cosmic Cliffs" sweeping amber/gold/rust dust clouds along lower diagonal ridge
       const cliffNodes = [
         { x: 0.08, y: 0.86, r: 0.42, c1: 'rgba(217, 119, 6, 0.34)', c2: 'rgba(146, 64, 14, 0.18)' },
         { x: 0.32, y: 0.78, r: 0.38, c1: 'rgba(251, 191, 36, 0.26)', c2: 'rgba(180, 83, 9, 0.16)' },
@@ -1523,7 +1456,6 @@
         ctx.fillRect(0, 0, w, h);
       });
 
-      // Soft dark dust silhouette pockets for Carina cliff depth
       for (let i = 0; i < 6; i++) {
         const px = w * (0.1 + i * 0.18);
         const py = h * (0.94 - (i % 2) * 0.08);
@@ -1559,7 +1491,6 @@
         };
       });
 
-      // Signature JWST Bright Foreground Stars with 6-point diffraction spikes
       const brightCount = w < 640 ? 8 : 13;
       jwstBrightStars = Array.from({ length: brightCount }, (_, idx) => ({
         x: (w * ((idx + 0.5) / brightCount)) + (Math.random() - 0.5) * 90,
@@ -1570,7 +1501,6 @@
         depth: 1.25
       }));
 
-      // Floating cosmic gold/cyan dust motes
       dustMotes = Array.from({ length: 28 }, () => ({
         x: Math.random() * w,
         y: Math.random() * h,
@@ -1595,7 +1525,6 @@
       ctx.arc(0, 0, radius * 0.75, 0, Math.PI * 2);
       ctx.fill();
 
-      // 6-point JWST hexagonal diffraction spikes (angles: 0, 60, 120 deg)
       const spikeAngles = [0, Math.PI / 3, (2 * Math.PI) / 3];
       spikeAngles.forEach(angle => {
         ctx.save();
@@ -1984,7 +1913,7 @@
     const STICKERS = ['🎂', '🎉', '🎁', '💖', '🌟', '🚀', '🪐', '✨', '🥂', '👑', '🌸', '💫'];
 
     /* =========================================================================
-       7. APPLICATION STATE
+       7. APPLICATION STATE & LOCAL DRAFT PERSISTENCE
        ========================================================================= */
     const state = {
       view: 'home',
@@ -1994,6 +1923,8 @@
       recipientName: '',
       senderName: '',
       eventDate: new Date().toISOString().split('T')[0],
+      maxOpens: 3,        // number (1..999) or null for Unlimited
+      expiryHours: 168,   // number (hours) or null for Never Expires
       cardTheme: 'carina-gold',
       elements: [],
       selectedId: null,
@@ -2011,30 +1942,95 @@
       revealAudioMuted: false
     };
 
+    function saveDraftToLocal() {
+      try {
+        const draft = {
+          occasion: state.occasion,
+          customOccasion: state.customOccasion,
+          recipientName: state.recipientName,
+          senderName: state.senderName,
+          eventDate: state.eventDate,
+          maxOpens: state.maxOpens,
+          expiryHours: state.expiryHours,
+          cardTheme: state.cardTheme,
+          elements: state.elements,
+          audio: state.audio.mode === 'preset' ? state.audio : { mode: 'preset', presetId: 'starlight', label: 'Starlight Music Box', dataUrl: null }
+        };
+        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+      } catch (_) {}
+    }
+
+    function loadDraftFromLocal() {
+      try {
+        const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        if (!draft || typeof draft !== 'object') return;
+
+        state.occasion = draft.occasion || 'Happy Birthday';
+        state.customOccasion = draft.customOccasion || '';
+        state.recipientName = draft.recipientName || '';
+        state.senderName = draft.senderName || '';
+        state.eventDate = draft.eventDate || new Date().toISOString().split('T')[0];
+        state.maxOpens = draft.maxOpens === undefined ? 3 : draft.maxOpens;
+        state.expiryHours = draft.expiryHours === undefined ? 168 : draft.expiryHours;
+        state.cardTheme = draft.cardTheme || 'carina-gold';
+        state.elements = Array.isArray(draft.elements) ? draft.elements : [];
+        if (draft.audio && draft.audio.presetId) {
+          state.audio = draft.audio;
+        }
+
+        // Hydrate Step 1 DOM
+        document.getElementById('input-recipient').value = state.recipientName;
+        document.getElementById('input-sender').value = state.senderName;
+        document.getElementById('input-custom-occasion').value = state.customOccasion;
+        document.getElementById('input-event-date').value = state.eventDate;
+        updateDateBadge();
+        syncOccasionButtonsUI();
+        syncVaultRulesUI();
+      } catch (_) {}
+    }
+
     /* =========================================================================
-       8. VIEW & STEP NAVIGATION
+       8. VIEW & STEP NAVIGATION (WITH BROWSER HISTORY API)
        ========================================================================= */
-    function switchView(viewName) {
+    function switchView(viewName, options = {}) {
+      const { pushHistory = true } = options;
       stopAllAudio();
       state.view = viewName;
 
-      document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
-      document.getElementById(`view-${viewName}`).classList.add('active');
+      document.querySelectorAll('.view-section').forEach(sec => {
+        const isActive = sec.id === `view-${viewName}`;
+        sec.classList.toggle('active', isActive);
+        sec.setAttribute('aria-hidden', String(!isActive));
+      });
 
       const navHomeBtn = document.getElementById('nav-home-btn');
-      if (viewName === 'home') {
-        navHomeBtn.classList.add('hidden');
-      } else {
-        navHomeBtn.classList.remove('hidden');
-      }
+      navHomeBtn.classList.toggle('hidden', viewName === 'home');
 
       if (viewName === 'receive') {
         resetVaultDoorUI();
       }
+
+      if (pushHistory) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('code');
+        if (viewName === 'home') {
+          url.searchParams.delete('view');
+          url.searchParams.delete('step');
+        } else {
+          url.searchParams.set('view', viewName);
+          if (viewName === 'send') url.searchParams.set('step', String(state.sendStep));
+          else url.searchParams.delete('step');
+        }
+        window.history.pushState({ view: viewName, step: state.sendStep }, '', url);
+      }
+
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function setSendStep(step) {
+    function setSendStep(step, options = {}) {
+      const { pushHistory = true } = options;
       state.sendStep = step;
       document.getElementById('send-step-1').classList.toggle('hidden', step !== 1);
       document.getElementById('send-step-2').classList.toggle('hidden', step !== 2);
@@ -2062,8 +2058,28 @@
         renderEditorStage();
         updatePayloadMeter();
       }
+
+      if (pushHistory && state.view === 'send') {
+        const url = new URL(window.location.href);
+        url.searchParams.set('view', 'send');
+        url.searchParams.set('step', String(step));
+        window.history.pushState({ view: 'send', step }, '', url);
+      }
+
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+
+    window.addEventListener('popstate', (e) => {
+      if (e.state && e.state.view) {
+        const targetView = e.state.view === 'reveal' && !state.activeVault ? 'receive' : e.state.view;
+        switchView(targetView, { pushHistory: false });
+        if (targetView === 'send' && e.state.step) {
+          setSendStep(e.state.step, { pushHistory: false });
+        }
+      } else {
+        switchView('home', { pushHistory: false });
+      }
+    });
 
     function stopAllAudio() {
       audioEngine.stopPreset();
@@ -2081,7 +2097,7 @@
     }
 
     /* =========================================================================
-       9. STEP 1: OCCASION, NAMES & DATE COUNTDOWN
+       9. STEP 1: OCCASION, NAMES, DATE & CUSTOM OPEN / EXPIRY RULES
        ========================================================================= */
     const inputDate = document.getElementById('input-event-date');
     inputDate.value = state.eventDate;
@@ -2102,27 +2118,39 @@
     function updateDateBadge() {
       state.eventDate = inputDate.value;
       document.getElementById('date-countdown-badge').textContent = computeDateLabel(state.eventDate);
+      saveDraftToLocal();
     }
 
     inputDate.addEventListener('change', updateDateBadge);
 
+    document.querySelectorAll('[data-quick-date]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const offset = Number(btn.dataset.quickDate);
+        const d = new Date();
+        d.setDate(d.getDate() + offset);
+        inputDate.value = d.toISOString().split('T')[0];
+        updateDateBadge();
+      });
+    });
+
+    function syncOccasionButtonsUI() {
+      document.querySelectorAll('.occasion-btn').forEach(b => {
+        const isSelected = b.dataset.occasion === state.occasion;
+        b.className = isSelected
+          ? 'occasion-btn p-3 rounded-2xl border border-amber-400/70 bg-amber-500/20 text-center transition scale-[1.02]' + (b.dataset.occasion === 'CUSTOM' ? ' col-span-2 sm:col-span-1' : '')
+          : 'occasion-btn p-3 rounded-2xl border border-white/10 bg-white/5 text-center transition hover:bg-white/10' + (b.dataset.occasion === 'CUSTOM' ? ' col-span-2 sm:col-span-1' : '');
+      });
+      document.getElementById('custom-occasion-wrap').classList.toggle('hidden', state.occasion !== 'CUSTOM');
+    }
+
     document.querySelectorAll('.occasion-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.occasion-btn').forEach(b => {
-          b.className = 'occasion-btn p-3 rounded-2xl border border-white/10 bg-white/5 text-center transition hover:bg-white/10' + (b.dataset.occasion === 'CUSTOM' ? ' col-span-2 sm:col-span-1' : '');
-        });
-        btn.className = 'occasion-btn p-3 rounded-2xl border border-amber-400/70 bg-amber-500/20 text-center transition scale-[1.02]' + (btn.dataset.occasion === 'CUSTOM' ? ' col-span-2 sm:col-span-1' : '');
-
-        const occ = btn.dataset.occasion;
-        const customWrap = document.getElementById('custom-occasion-wrap');
-        if (occ === 'CUSTOM') {
-          customWrap.classList.remove('hidden');
-          state.occasion = 'CUSTOM';
+        state.occasion = btn.dataset.occasion;
+        syncOccasionButtonsUI();
+        if (state.occasion === 'CUSTOM') {
           document.getElementById('input-custom-occasion').focus();
-        } else {
-          customWrap.classList.add('hidden');
-          state.occasion = occ;
         }
+        saveDraftToLocal();
       });
     });
 
@@ -2134,15 +2162,165 @@
       return state.occasion;
     }
 
+    // Customizable Open Limit & Expiry Controls
+    function formatOpensLabel(maxOpens) {
+      if (maxOpens === null || maxOpens === undefined) return 'Unlimited Opens';
+      return maxOpens === 1 ? '1-Time Open' : `Max ${maxOpens} Opens`;
+    }
+
+    function formatExpiryDurationLabel(hours) {
+      if (hours === null || hours === undefined) return 'Never Expires';
+      if (hours % 24 === 0) {
+        const days = hours / 24;
+        return days === 1 ? 'Valid for 1 Day' : `Valid for ${days} Days`;
+      }
+      return hours === 1 ? 'Valid for 1 Hour' : `Valid for ${hours} Hours`;
+    }
+
+    function updateVaultRulesSummary() {
+      const opensTxt = state.maxOpens === null ? '∞ Unlimited Opens' : (state.maxOpens === 1 ? 'Max 1 Open' : `Max ${state.maxOpens} Opens`);
+      const expTxt = state.expiryHours === null ? 'Never Expires' : (state.expiryHours % 24 === 0 ? `Expires in ${state.expiryHours / 24}d` : `Expires in ${state.expiryHours}h`);
+      document.getElementById('vault-rules-summary').textContent = `${opensTxt} • ${expTxt}`;
+    }
+
+    function syncVaultRulesUI() {
+      // Opens buttons
+      const standardOpens = [1, 3, 5, 10];
+      const isCustomOpens = state.maxOpens !== null && !standardOpens.includes(state.maxOpens);
+      document.querySelectorAll('.opens-btn').forEach(btn => {
+        const val = btn.dataset.opens;
+        const active =
+          (val === 'UNLIMITED' && state.maxOpens === null) ||
+          (val === 'CUSTOM' && isCustomOpens) ||
+          (Number(val) === state.maxOpens);
+        btn.className = active
+          ? 'opens-btn py-2 px-2.5 rounded-xl border border-amber-400/70 bg-amber-500/20 text-xs font-mono text-amber-200 font-semibold transition'
+          : 'opens-btn py-2 px-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-200 transition';
+      });
+      document.getElementById('custom-opens-wrap').classList.toggle('hidden', !isCustomOpens);
+      if (isCustomOpens) {
+        document.getElementById('input-custom-opens').value = state.maxOpens;
+      }
+
+      // Expiry buttons
+      const standardExpiry = [24, 72, 168, 336, 720];
+      const isCustomExpiry = state.expiryHours !== null && !standardExpiry.includes(state.expiryHours);
+      document.querySelectorAll('.expiry-btn').forEach(btn => {
+        const val = btn.dataset.expiryHours;
+        const active =
+          (val === 'NEVER' && state.expiryHours === null) ||
+          (val === 'CUSTOM' && isCustomExpiry) ||
+          (Number(val) === state.expiryHours);
+        const colSpan = val === 'CUSTOM' ? ' col-span-3 sm:col-span-1' : '';
+        btn.className = active
+          ? `expiry-btn${colSpan} py-2 px-2 rounded-xl border border-amber-400/70 bg-amber-500/20 text-xs font-mono text-amber-200 font-semibold transition`
+          : `expiry-btn${colSpan} py-2 px-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-200 transition`;
+      });
+      document.getElementById('custom-expiry-wrap').classList.toggle('hidden', !isCustomExpiry);
+
+      updateVaultRulesSummary();
+    }
+
+    document.querySelectorAll('.opens-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.opens;
+        if (val === 'UNLIMITED') {
+          state.maxOpens = null;
+          document.getElementById('custom-opens-wrap').classList.add('hidden');
+        } else if (val === 'CUSTOM') {
+          const customInput = document.getElementById('input-custom-opens');
+          state.maxOpens = Math.max(1, Math.min(999, Number(customInput.value) || 2));
+          document.getElementById('custom-opens-wrap').classList.remove('hidden');
+          customInput.focus();
+        } else {
+          state.maxOpens = Number(val);
+          document.getElementById('custom-opens-wrap').classList.add('hidden');
+        }
+        syncVaultRulesUI();
+        saveDraftToLocal();
+      });
+    });
+
+    document.getElementById('input-custom-opens').addEventListener('input', (e) => {
+      const n = Math.max(1, Math.min(999, Number(e.target.value) || 1));
+      state.maxOpens = n;
+      updateVaultRulesSummary();
+      saveDraftToLocal();
+    });
+
+    function applyCustomExpiryInput() {
+      const val = Math.max(1, Math.min(365, Number(document.getElementById('input-custom-expiry-val').value) || 1));
+      const unit = document.getElementById('select-custom-expiry-unit').value;
+      state.expiryHours = unit === 'days' ? val * 24 : val;
+      updateVaultRulesSummary();
+      saveDraftToLocal();
+    }
+
+    document.querySelectorAll('.expiry-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.expiryHours;
+        if (val === 'NEVER') {
+          state.expiryHours = null;
+          document.getElementById('custom-expiry-wrap').classList.add('hidden');
+        } else if (val === 'CUSTOM') {
+          document.getElementById('custom-expiry-wrap').classList.remove('hidden');
+          applyCustomExpiryInput();
+          document.getElementById('input-custom-expiry-val').focus();
+        } else {
+          state.expiryHours = Number(val);
+          document.getElementById('custom-expiry-wrap').classList.add('hidden');
+        }
+        syncVaultRulesUI();
+        saveDraftToLocal();
+      });
+    });
+
+    document.getElementById('input-custom-expiry-val').addEventListener('input', applyCustomExpiryInput);
+    document.getElementById('select-custom-expiry-unit').addEventListener('change', applyCustomExpiryInput);
+
+    ['input-recipient', 'input-sender', 'input-custom-occasion'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        state.recipientName = document.getElementById('input-recipient').value;
+        state.senderName = document.getElementById('input-sender').value;
+        state.customOccasion = document.getElementById('input-custom-occasion').value;
+        saveDraftToLocal();
+      });
+    });
+
+    document.getElementById('btn-reset-draft').addEventListener('click', () => {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+      state.occasion = 'Happy Birthday';
+      state.customOccasion = '';
+      state.recipientName = '';
+      state.senderName = '';
+      state.eventDate = new Date().toISOString().split('T')[0];
+      state.maxOpens = 3;
+      state.expiryHours = 168;
+      state.cardTheme = 'carina-gold';
+      state.elements = [];
+      state.selectedId = null;
+
+      document.getElementById('input-recipient').value = '';
+      document.getElementById('input-sender').value = '';
+      document.getElementById('input-custom-occasion').value = '';
+      document.getElementById('input-event-date').value = state.eventDate;
+      updateDateBadge();
+      syncOccasionButtonsUI();
+      syncVaultRulesUI();
+      selectAudioPreset('starlight', 'Starlight Music Box');
+      showToast('Draft reset to default settings.', 'info');
+    });
+
     document.getElementById('btn-to-step-2').addEventListener('click', () => {
       state.recipientName = document.getElementById('input-recipient').value.trim() || 'Someone Special';
       state.senderName = document.getElementById('input-sender').value.trim() || 'Your Secret Admirer';
       state.customOccasion = document.getElementById('input-custom-occasion').value.trim();
+      saveDraftToLocal();
       setSendStep(2);
     });
 
     /* =========================================================================
-       10. STEP 2: CANVA-STYLE 3D GIFT WINDOW EDITOR (POINTER EVENTS + COMPRESSION)
+       10. STEP 2: 3D GIFT WINDOW EDITOR
        ========================================================================= */
     function seedStarterElements() {
       const occ = getResolvedOccasion();
@@ -2209,6 +2387,7 @@
           depth: 3
         }
       ];
+      saveDraftToLocal();
     }
 
     function initThemeAndStickerPalettes() {
@@ -2227,6 +2406,7 @@
           state.cardTheme = t.id;
           renderEditorStage();
           highlightActiveTheme();
+          saveDraftToLocal();
         });
         themePicker.appendChild(btn);
       });
@@ -2254,6 +2434,7 @@
           renderEditorStage();
           syncInspector();
           updatePayloadMeter();
+          saveDraftToLocal();
         });
         stickerPalette.appendChild(btn);
       });
@@ -2298,7 +2479,7 @@
 
         presetPanel.appendChild(row);
       });
-      selectAudioPreset('starlight', 'Starlight Music Box');
+      selectAudioPreset(state.audio.presetId || 'starlight', state.audio.label || 'Starlight Music Box');
     }
 
     function selectAudioPreset(trackId, label) {
@@ -2306,6 +2487,7 @@
       document.getElementById('audio-selected-badge').textContent = label;
       highlightSelectedPreset();
       updatePayloadMeter();
+      saveDraftToLocal();
     }
 
     function highlightSelectedPreset() {
@@ -2357,15 +2539,15 @@
           mono: 'font-orbitron font-semibold'
         }[item.font || 'poppins'];
 
-        el.className += ` max-w-[82%] text-center whitespace-pre-line leading-snug px-3 py-1.5 rounded-xl ${fontClass}`;
+        el.className += ` stage-text-pill max-w-[82%] text-center whitespace-pre-line leading-snug px-3.5 py-1.5 rounded-xl ${fontClass}`;
         el.style.color = item.color || '#ffffff';
         el.style.fontSize = item.font === 'display' ? 'clamp(1rem, 3.2vw, 1.85rem)' :
                             item.font === 'script' ? 'clamp(1.1rem, 3.4vw, 1.9rem)' :
                             item.font === 'orbitron' ? 'clamp(0.88rem, 2.5vw, 1.35rem)' :
                             'clamp(0.82rem, 2.2vw, 1.15rem)';
         el.style.textShadow = item.glow
-          ? `0 0 18px ${item.color || '#fbbf24'}, 0 4px 12px rgba(0,0,0,0.9)`
-          : '0 3px 10px rgba(0,0,0,0.85)';
+          ? `0 0 18px ${item.color || '#fbbf24'}, 0 4px 12px rgba(0,0,0,0.95)`
+          : '0 3px 10px rgba(0,0,0,0.9)';
         el.textContent = item.content;
       } else if (item.type === 'sticker') {
         el.style.fontSize = 'clamp(1.8rem, 4.8vw, 3rem)';
@@ -2420,6 +2602,7 @@
             el.removeEventListener('pointermove', onMove);
             el.removeEventListener('pointerup', onUp);
             el.removeEventListener('pointercancel', onUp);
+            saveDraftToLocal();
           };
 
           el.addEventListener('pointermove', onMove);
@@ -2503,6 +2686,7 @@
       if (!item) return;
       item.content = e.target.value;
       renderEditorStage();
+      saveDraftToLocal();
     });
 
     document.getElementById('inspect-font').addEventListener('change', (e) => {
@@ -2510,6 +2694,7 @@
       if (!item) return;
       item.font = e.target.value;
       renderEditorStage();
+      saveDraftToLocal();
     });
 
     document.querySelectorAll('#inspect-color-swatches button').forEach(btn => {
@@ -2518,6 +2703,7 @@
         if (!item) return;
         item.color = btn.dataset.color;
         renderEditorStage();
+        saveDraftToLocal();
       });
     });
 
@@ -2527,6 +2713,7 @@
       item.glow = !item.glow;
       syncInspector();
       renderEditorStage();
+      saveDraftToLocal();
     });
 
     document.getElementById('inspect-scale').addEventListener('input', (e) => {
@@ -2535,6 +2722,7 @@
       item.scale = Number(e.target.value);
       document.getElementById('inspect-scale-val').textContent = `${item.scale}%`;
       renderEditorStage();
+      saveDraftToLocal();
     });
 
     document.querySelectorAll('.depth-btn').forEach(btn => {
@@ -2544,6 +2732,7 @@
         item.depth = Number(btn.dataset.depth);
         syncInspector();
         renderEditorStage();
+        saveDraftToLocal();
       });
     });
 
@@ -2553,6 +2742,7 @@
       const [item] = state.elements.splice(idx, 1);
       state.elements.push(item);
       renderEditorStage();
+      saveDraftToLocal();
     });
 
     document.getElementById('btn-item-delete').addEventListener('click', () => {
@@ -2561,6 +2751,7 @@
       syncInspector();
       renderEditorStage();
       updatePayloadMeter();
+      saveDraftToLocal();
     });
 
     document.getElementById('btn-add-text').addEventListener('click', () => {
@@ -2581,9 +2772,9 @@
       renderEditorStage();
       syncInspector();
       updatePayloadMeter();
+      saveDraftToLocal();
     });
 
-    // Auto-Compress Uploaded Pictures via Offscreen Canvas (Max 600px JPEG)
     document.getElementById('input-photo-upload').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       e.target.value = '';
@@ -2602,15 +2793,16 @@
         };
         state.elements.push(item);
         const sizeKB = Math.round(estimatePayloadBytes() / 1024);
-        if (sizeKB > 850) {
+        if (sizeKB > MAX_PAYLOAD_KB) {
           state.elements.pop();
-          showToast('Cloud vault size limit reached (850 KB). Remove an older photo or use a shorter audio clip.', 'error');
+          showToast(`Cloud vault size limit reached (${MAX_PAYLOAD_KB} KB). Remove an older photo or use a shorter audio clip.`, 'error');
           return;
         }
         state.selectedId = item.id;
         renderEditorStage();
         syncInspector();
         updatePayloadMeter();
+        saveDraftToLocal();
         showToast('Picture optimized & added to your 3D window!', 'success');
       } catch (err) {
         showToast('Could not read that image file. Try a JPG or PNG photo.', 'error');
@@ -2698,7 +2890,7 @@
     attach3DTilt(editorStageEl, () => state.editorPreview3D);
     attach3DTilt(document.getElementById('reveal-stage'), () => state.revealTiltEnabled);
 
-    // Subtle Mobile Gyroscope Tilt on Reveal Stage
+    // Mobile Gyroscope Tilt (iOS & Android)
     window.addEventListener('deviceorientation', (e) => {
       if (state.view !== 'reveal' || !state.revealTiltEnabled) return;
       if (e.gamma === null || e.beta === null) return;
@@ -2711,7 +2903,7 @@
     }, { passive: true });
 
     /* =========================================================================
-       11. BACKGROUND AUDIO TABS: UPLOAD CUSTOM MP3 & RECORD VOICE NOTE
+       11. BACKGROUND AUDIO TABS: UPLOAD AUDIO & CROSS-PLATFORM VOICE RECORDER
        ========================================================================= */
     document.querySelectorAll('.audio-tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2727,7 +2919,6 @@
       });
     });
 
-    // Custom Audio File Upload (Up to 450 KB stored as Base64 data URL)
     document.getElementById('input-audio-upload').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       e.target.value = '';
@@ -2753,7 +2944,9 @@
 
         document.getElementById('uploaded-audio-name').textContent = file.name;
         document.getElementById('uploaded-audio-size').textContent = `${Math.round(file.size / 1024)} KB`;
-        document.getElementById('editor-custom-audio-el').src = dataUrl;
+        const previewEl = document.getElementById('editor-custom-audio-el');
+        previewEl.src = dataUrl;
+        previewEl.load();
         document.getElementById('uploaded-audio-preview').classList.remove('hidden');
         document.getElementById('audio-selected-badge').textContent = '🎵 ' + state.audio.label;
         highlightSelectedPreset();
@@ -2763,7 +2956,6 @@
       reader.readAsDataURL(file);
     });
 
-    // In-Browser Voice Note Recorder (Up to 25 seconds via MediaRecorder)
     let mediaRecorder = null;
     let recordedChunks = [];
     let recordSeconds = 0;
@@ -2775,7 +2967,7 @@
         return;
       }
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
         showToast('Microphone recording is not supported in this browser.', 'error');
         return;
       }
@@ -2794,12 +2986,13 @@
         recordedChunks = [];
 
         mediaRecorder.ondataavailable = (ev) => {
-          if (ev.data.size > 0) recordedChunks.push(ev.data);
+          if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
         };
 
         mediaRecorder.onstop = () => {
           stream.getTracks().forEach(t => t.stop());
-          const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          const resolvedMime = mediaRecorder.mimeType || (recordedChunks[0] && recordedChunks[0].type) || 'audio/mp4';
+          const blob = new Blob(recordedChunks, { type: resolvedMime });
           const reader = new FileReader();
           reader.onload = () => {
             state.audio = {
@@ -2809,7 +3002,9 @@
               dataUrl: reader.result
             };
             document.getElementById('recorded-audio-size').textContent = `${Math.round(blob.size / 1024)} KB`;
-            document.getElementById('editor-voice-audio-el').src = reader.result;
+            const voiceEl = document.getElementById('editor-voice-audio-el');
+            voiceEl.src = reader.result;
+            voiceEl.load();
             document.getElementById('recorded-audio-preview').classList.remove('hidden');
             document.getElementById('audio-selected-badge').textContent = '🎙 Voice Greeting';
             highlightSelectedPreset();
@@ -2852,6 +3047,8 @@
         recipientName: state.recipientName,
         senderName: state.senderName,
         eventDate: state.eventDate,
+        maxOpens: state.maxOpens,
+        expiryHours: state.expiryHours,
         cardTheme: state.cardTheme,
         elements: state.elements,
         audio: state.audio
@@ -2862,12 +3059,12 @@
     function updatePayloadMeter() {
       const kb = Math.max(1, Math.round(estimatePayloadBytes() / 1024));
       const el = document.getElementById('payload-size-text');
-      el.textContent = `${kb} KB / 820 KB`;
-      el.className = kb > 820 ? 'text-rose-400 font-bold' : kb > 600 ? 'text-amber-300 font-semibold' : 'text-emerald-400 font-semibold';
+      el.textContent = `${kb} KB / ${MAX_PAYLOAD_KB} KB`;
+      el.className = kb > MAX_PAYLOAD_KB ? 'text-rose-400 font-bold' : kb > 600 ? 'text-amber-300 font-semibold' : 'text-emerald-400 font-semibold';
     }
 
     /* =========================================================================
-       12. STEP 3: SEAL VAULT IN FIREBASE REALTIME DB & GENERATE 12-DIGIT CODE
+       12. STEP 3: SEAL VAULT IN CLOUD & GENERATE 12-CHARACTER ACCESS KEY
        ========================================================================= */
     function generateVaultCode() {
       const chars = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -2896,8 +3093,8 @@
 
     document.getElementById('btn-seal-vault').addEventListener('click', async () => {
       const payloadKB = Math.round(estimatePayloadBytes() / 1024);
-      if (payloadKB > 900) {
-        showToast(`Vault is too large (${payloadKB} KB). Keep total under 850 KB by removing a photo or shortening custom audio.`, 'error');
+      if (payloadKB > MAX_PAYLOAD_KB) {
+        showToast(`Vault is too large (${payloadKB} KB). Keep total under ${MAX_PAYLOAD_KB} KB by removing a photo or shortening custom audio.`, 'error');
         return;
       }
 
@@ -2910,14 +3107,16 @@
         audioEngine.stopPreset();
         const rawCode = generateVaultCode();
         const now = Date.now();
-        const expiresAt = now + SEVEN_DAYS_MS;
+        const expiresAt = state.expiryHours === null ? null : now + state.expiryHours * 60 * 60 * 1000;
+        const maxOpens = state.maxOpens === null ? null : Number(state.maxOpens);
 
         const vaultRecord = {
           code: rawCode,
           formattedCode: formatVaultCode(rawCode),
           createdAt: now,
           expiresAt: expiresAt,
-          maxOpens: MAX_VAULT_OPENS,
+          expiryHours: state.expiryHours,
+          maxOpens: maxOpens,
           openCount: 0,
           occasion: getResolvedOccasion(),
           eventDate: state.eventDate,
@@ -2938,21 +3137,26 @@
           throw new Error(`Cloud database responded with HTTP ${response.status}`);
         }
 
-        setCloudStatus('online', 'Cloud Connected');
         state.sealedCode = rawCode;
         document.getElementById('sealed-recipient-name').textContent = vaultRecord.recipientName;
         document.getElementById('sealed-code-display').textContent = vaultRecord.formattedCode;
+
+        document.getElementById('sealed-expiry-badge').textContent =
+          expiresAt === null ? '♾️ Never Expires' : `⏳ ${formatExpiryDurationLabel(state.expiryHours)}`;
+        document.getElementById('sealed-opens-badge').textContent =
+          maxOpens === null ? '♾️ Unlimited Opens' : `🔓 ${formatOpensLabel(maxOpens)}`;
         document.getElementById('sealed-expiry-date').textContent =
-          `Auto-expires on ${new Date(expiresAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
+          expiresAt === null
+            ? 'Permanent Cloud Vault • Active until opened up to limit'
+            : `Auto-expires on ${new Date(expiresAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
 
         setSendStep(3);
         audioEngine.playWarpChime();
         burstConfetti(70);
-        showToast('Vault sealed in Firebase Cloud! Ready to share worldwide.', 'success');
+        showToast('Vault sealed in cloud! Ready to share worldwide.', 'success');
       } catch (err) {
         console.error('Failed to seal vault:', err);
-        setCloudStatus('error', 'Cloud Unreachable');
-        showToast('Could not save vault to Firebase. Check your internet connection or database rules.', 'error');
+        showToast('Could not save vault to cloud. Check your internet connection or database rules.', 'error');
       } finally {
         btn.disabled = false;
         btn.innerHTML = originalHtml;
@@ -2960,13 +3164,22 @@
     });
 
     function buildShareUrl(code) {
-      const base = window.location.href.split('?')[0].split('#')[0];
-      return `${base}?code=${formatVaultCode(code)}`;
+      const url = new URL(window.location.href);
+      url.search = '';
+      url.hash = '';
+      url.searchParams.set('code', formatVaultCode(code));
+      return url.toString();
+    }
+
+    function buildShareSummary() {
+      const exp = state.expiryHours === null ? 'Never expires' : formatExpiryDurationLabel(state.expiryHours);
+      const ops = state.maxOpens === null ? 'Unlimited opens' : formatOpensLabel(state.maxOpens);
+      return `${exp} • ${ops}`;
     }
 
     document.getElementById('btn-copy-code').addEventListener('click', () => {
       if (!state.sealedCode) return;
-      copyTextSafe(formatVaultCode(state.sealedCode), '12-digit vault code copied!');
+      copyTextSafe(formatVaultCode(state.sealedCode), '12-character vault key copied!');
     });
 
     document.getElementById('btn-copy-link').addEventListener('click', () => {
@@ -2978,7 +3191,7 @@
       if (!state.sealedCode) return;
       const formatted = formatVaultCode(state.sealedCode);
       const url = buildShareUrl(state.sealedCode);
-      const text = `✨ I sealed a 3D Virtual Gift for you in the Cosmic Vault!\n\n🔐 Vault Key: ${formatted}\n⏳ Valid for 7 days (Max 3 opens)\n\nOpen it here: ${url}`;
+      const text = `✨ I sealed a 3D Virtual Gift for you in the Cosmic Vault!\n\n🔐 Vault Key: ${formatted}\n⏳ ${buildShareSummary()}\n\nOpen it here: ${url}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
     });
 
@@ -2990,12 +3203,12 @@
         try {
           await navigator.share({
             title: 'Cosmic Vault — 3D Virtual Gift',
-            text: `I sealed a 3D Virtual Gift for you! Use code ${formatted} (valid 7 days, max 3 opens).`,
+            text: `I sealed a 3D Virtual Gift for you! Use key ${formatted} (${buildShareSummary()}).`,
             url
           });
         } catch (_) {}
       } else {
-        copyTextSafe(`${url} (Code: ${formatted})`, 'Vault link & code copied to clipboard!');
+        copyTextSafe(`${url} (Key: ${formatted})`, 'Vault link & key copied to clipboard!');
       }
     });
 
@@ -3018,7 +3231,7 @@
     });
 
     /* =========================================================================
-       13. RECEIVE VAULT: FIREBASE REST API VALIDATION, 7-DAY EXPIRY, 3-OPEN LIMIT
+       13. RECEIVE VAULT: VALIDATION, CUSTOM EXPIRY & OPEN LIMIT ENFORCEMENT
        ========================================================================= */
     const codeInput = document.getElementById('input-vault-code');
     const clearCodeBtn = document.getElementById('btn-clear-code');
@@ -3102,36 +3315,41 @@
       try {
         const endpoint = getVaultEndpoint(normCode);
         const res = await fetch(endpoint, { cache: 'no-store' });
+
+        if (res.status === 401 || res.status === 403) {
+          triggerDoorError('VAULT SEALED OR EXPIRED — ACCESS LIMIT REACHED');
+          return;
+        }
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
 
         const vaultData = await res.json();
 
-        // 1. Existence check
         if (!vaultData) {
-          triggerDoorError('ACCESS DENIED — VAULT CODE NOT RECOGNIZED');
+          triggerDoorError('ACCESS DENIED — VAULT KEY NOT RECOGNIZED');
           return;
         }
 
         const now = Date.now();
-        const maxOpens = vaultData.maxOpens || MAX_VAULT_OPENS;
+        const hasMaxOpens = vaultData.maxOpens !== null && vaultData.maxOpens !== undefined;
+        const maxOpens = hasMaxOpens ? Number(vaultData.maxOpens) : null;
         const currentOpens = Number(vaultData.openCount || 0);
 
-        // 2. Strict 7-day Expiration Check + DELETE from Firebase if expired
-        if (vaultData.expiresAt && now > vaultData.expiresAt) {
+        // 1. Expiration Check (only if expiresAt is set)
+        if (vaultData.expiresAt !== null && vaultData.expiresAt !== undefined && now > Number(vaultData.expiresAt)) {
           fetch(endpoint, { method: 'DELETE' }).catch(() => {});
-          triggerDoorError('VAULT EXPIRED — 7-DAY TIME WINDOW PASSED');
+          triggerDoorError('VAULT EXPIRED — TIME WINDOW PASSED');
           return;
         }
 
-        // 3. Strict Max 3 Opens Check
-        if (currentOpens >= maxOpens) {
-          triggerDoorError(`MAXIMUM ${maxOpens} OPENS REACHED — VAULT PERMANENTLY SEALED`);
+        // 2. Max Opens Check (only if maxOpens is finite)
+        if (hasMaxOpens && currentOpens >= maxOpens) {
+          triggerDoorError(`MAXIMUM ${maxOpens} ${maxOpens === 1 ? 'OPEN' : 'OPENS'} REACHED — VAULT PERMANENTLY SEALED`);
           return;
         }
 
-        // 4. Valid! Increment openCount in Firebase via PATCH
+        // 3. Increment openCount via PATCH
         const newOpenCount = currentOpens + 1;
         const patchRes = await fetch(endpoint, {
           method: 'PATCH',
@@ -3142,15 +3360,22 @@
           })
         });
 
+        if (patchRes.status === 401 || patchRes.status === 403) {
+          triggerDoorError('VAULT SEALED OR EXPIRED — ACCESS LIMIT REACHED');
+          return;
+        }
         if (!patchRes.ok) {
           throw new Error(`PATCH failed with HTTP ${patchRes.status}`);
         }
 
-        setCloudStatus('online', 'Cloud Connected');
         vaultData.openCount = newOpenCount;
         state.activeVault = vaultData;
 
-        vaultFeedback.textContent = `✦ ACCESS GRANTED — OPEN ${newOpenCount} OF ${maxOpens} — UNLOCKING VAULT...`;
+        const openStatusLabel = !hasMaxOpens
+          ? `OPEN #${newOpenCount} (UNLIMITED)`
+          : `OPEN ${newOpenCount} OF ${maxOpens}`;
+
+        vaultFeedback.textContent = `✦ ACCESS GRANTED — ${openStatusLabel} — UNLOCKING VAULT...`;
         vaultFeedback.className = 'mt-4 p-3.5 rounded-xl text-xs font-mono text-center tracking-wide bg-emerald-950/90 border border-emerald-400/60 text-emerald-200';
         vaultFeedback.classList.remove('hidden');
 
@@ -3164,16 +3389,19 @@
 
         setTimeout(() => {
           const badge = document.getElementById('portal-open-badge');
-          badge.textContent = newOpenCount === maxOpens
-            ? `⚠️ FINAL OPENING (${newOpenCount} OF ${maxOpens})`
-            : `OPEN ${newOpenCount} OF ${maxOpens} • VERIFIED`;
+          if (!hasMaxOpens) {
+            badge.textContent = `OPEN #${newOpenCount} • UNLIMITED ACCESS`;
+          } else if (newOpenCount === maxOpens) {
+            badge.textContent = `⚠️ FINAL OPENING (${newOpenCount} OF ${maxOpens})`;
+          } else {
+            badge.textContent = `OPEN ${newOpenCount} OF ${maxOpens} • VERIFIED`;
+          }
           portalOverlay.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
           portalOverlay.classList.add('opacity-100', 'scale-100', 'pointer-events-auto');
         }, 1250);
 
       } catch (err) {
         console.error('Vault lookup error:', err);
-        setCloudStatus('error', 'Cloud Unreachable');
         triggerDoorError('CONNECTION INTERRUPTED — UNABLE TO REACH CLOUD VAULT');
       } finally {
         unlockBtn.disabled = false;
@@ -3181,9 +3409,13 @@
       }
     });
 
-    // Interactive Portal Entry Button (Click gesture guarantees smooth audio on Chrome & Android!)
-    document.getElementById('btn-enter-singularity').addEventListener('click', () => {
+    // Interactive Portal Entry Button (Triggers Audio + iOS Gyroscope Permission)
+    document.getElementById('btn-enter-singularity').addEventListener('click', async () => {
       if (!state.activeVault) return;
+
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+      }
 
       startActiveVaultAudio(state.activeVault.audio);
 
@@ -3205,15 +3437,12 @@
 
       setTimeout(() => {
         renderRevealView(state.activeVault);
-        document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
-        document.getElementById('view-reveal').classList.add('active');
-        document.getElementById('nav-home-btn').classList.remove('hidden');
-        state.view = 'reveal';
+        switchView('reveal');
         burstConfetti(140);
-        if ((state.activeVault.openCount || 1) >= (state.activeVault.maxOpens || MAX_VAULT_OPENS)) {
-          showToast('Warning: This is the 3rd and final opening of this vault!', 'info');
+        const hasMax = state.activeVault.maxOpens !== null && state.activeVault.maxOpens !== undefined;
+        if (hasMax && (state.activeVault.openCount || 1) >= Number(state.activeVault.maxOpens)) {
+          showToast('Note: This was the final allowed opening of this vault.', 'info');
         }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
       }, 620);
     });
 
@@ -3230,16 +3459,26 @@
     }
 
     function renderRevealView(vault) {
-      const maxOpens = vault.maxOpens || MAX_VAULT_OPENS;
+      const hasMaxOpens = vault.maxOpens !== null && vault.maxOpens !== undefined;
+      const maxOpens = hasMaxOpens ? Number(vault.maxOpens) : null;
       const openCount = vault.openCount || 1;
-      const remTime = formatRemainingTime(vault.expiresAt);
+      const hasExpiry = vault.expiresAt !== null && vault.expiresAt !== undefined;
+
+      const opensPart = !hasMaxOpens
+        ? `Open #${openCount} (Unlimited)`
+        : openCount >= maxOpens
+          ? `⚠️ Open ${openCount} of ${maxOpens} (Final View)`
+          : `Open ${openCount} of ${maxOpens}`;
+
+      const expiryPart = !hasExpiry
+        ? 'Never Expires'
+        : `Expires in ${formatRemainingTime(Number(vault.expiresAt))}`;
 
       const statusPill = document.getElementById('reveal-status-pill');
-      if (openCount >= maxOpens) {
-        statusPill.textContent = `⚠️ Open ${openCount} of ${maxOpens} (Final View) • Expires in ${remTime}`;
+      statusPill.textContent = `${opensPart} • ${expiryPart}`;
+      if (hasMaxOpens && openCount >= maxOpens) {
         statusPill.className = 'px-3.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/60 text-amber-200 font-mono text-xs';
       } else {
-        statusPill.textContent = `Open ${openCount} of ${maxOpens} • Expires in ${remTime}`;
         statusPill.className = 'px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 font-mono text-xs';
       }
 
@@ -3279,7 +3518,7 @@
       if (cfg.mode === 'custom' && cfg.dataUrl) {
         customEl.src = cfg.dataUrl;
         customEl.muted = state.revealAudioMuted;
-        customEl.currentTime = 0;
+        customEl.load();
         const p = customEl.play();
         if (p && typeof p.catch === 'function') {
           p.catch(() => {
@@ -3318,7 +3557,10 @@
         state.revealAudioPlaying = false;
       } else {
         if (cfg.mode === 'custom' && cfg.dataUrl) {
-          if (!customEl.src) customEl.src = cfg.dataUrl;
+          if (!customEl.src) {
+            customEl.src = cfg.dataUrl;
+            customEl.load();
+          }
           customEl.play().catch(() => {});
         } else {
           audioEngine.startPreset(cfg.presetId || 'starlight');
@@ -3371,6 +3613,9 @@
     document.getElementById('photo-lightbox').addEventListener('click', (e) => {
       if (e.target.id === 'photo-lightbox') closePhotoLightbox();
     });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePhotoLightbox();
+    });
 
     /* =========================================================================
        15. TOP-LEVEL EVENT WIRING & DEEP-LINK INITIALIZATION
@@ -3407,25 +3652,33 @@
       initNebulaField();
       resizeConfettiCanvas();
       requestAnimationFrame(animateNebula);
+      loadDraftFromLocal();
       initThemeAndStickerPalettes();
       updateDateBadge();
+      syncVaultRulesUI();
 
-      // Verify Firebase Realtime Database connection silently in background
-      verifyCloudConnection(true);
-
-      // Auto-open Receiver Gateway when shared with ?code=XXXX-XXXX-XXXX
       const params = new URLSearchParams(window.location.search);
       const urlCode = params.get('code');
+      const urlView = params.get('view');
+      const urlStep = Number(params.get('step') || 1);
+
       if (urlCode) {
         const norm = normalizeCode(urlCode);
         if (norm.length > 0) {
-          switchView('receive');
+          switchView('receive', { pushHistory: false });
           codeInput.value = formatVaultCode(norm);
           clearCodeBtn.classList.remove('hidden');
-          showToast('Vault code detected! Tap Unlock to open your gift.', 'info');
+          showToast('Vault key detected! Tap Unlock to open your gift.', 'info');
         }
+      } else if (urlView === 'send') {
+        switchView('send', { pushHistory: false });
+        setSendStep(urlStep === 2 ? 2 : 1, { pushHistory: false });
+      } else if (urlView === 'receive') {
+        switchView('receive', { pushHistory: false });
       }
     });
   </script>
 </body>
 </html>
+
+```
